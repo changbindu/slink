@@ -14,7 +14,6 @@ REQUIRED_OBJECTS = {
     "FangL",
     "FangR",
     "Tongue",
-    "Rattle",
 }
 
 FORBIDDEN_OBJECTS = {"SnakeHead", "SnakeNeck"}
@@ -120,24 +119,6 @@ for name in sorted(REQUIRED_OBJECTS):
         if not all(math.isfinite(float(value)) for value in polygon.normal):
             fail(f"{name} has non-finite polygon normals")
 
-def world_bounds(obj):
-    points = [obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
-    return (
-        tuple(min(point[i] for point in points) for i in range(3)),
-        tuple(max(point[i] for point in points) for i in range(3)),
-    )
-
-
-body_min, body_max = world_bounds(objects["SnakeBody"])
-rattle_min, rattle_max = world_bounds(objects["Rattle"])
-gap_axes = [
-    max(0.0, body_min[i] - rattle_max[i], rattle_min[i] - body_max[i])
-    for i in range(3)
-]
-rattle_gap = math.sqrt(sum(gap * gap for gap in gap_axes))
-if rattle_gap > 0.15:
-    fail(f"rattle is detached from the body (gap {rattle_gap:.3f})")
-
 print(
     "VALIDATED",
     asset_path,
@@ -145,6 +126,4 @@ print(
     len(REQUIRED_OBJECTS),
     "Cyprus source vertices:",
     source_vertex_count,
-    "rattle gap:",
-    round(rattle_gap, 4),
 )

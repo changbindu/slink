@@ -271,7 +271,6 @@ fang_mat = make_material("Fangs", (0.72, 0.64, 0.48), 0.24, 0.12)
 tongue_mat = make_material("Forked tongue", (0.32, 0.008, 0.032), 0.30, 0.10)
 eye_mat = make_material("Garnet eyes", (0.13, 0.002, 0.007), 0.17, 0.52, (0.16, 0.001, 0.004), 0.18)
 pupil_mat = make_material("Slit pupils", (0.001, 0.001, 0.001), 0.12, 0.36)
-rattle_mat = make_material("Rattle keratin", (0.075, 0.065, 0.055), 0.44, 0.06)
 
 
 def uv_sphere(name, center, scale, material, segments=32, rings=20, rotation_quaternion=None):
@@ -424,34 +423,6 @@ for eye_name, source_center in source_eye_centers.items():
         rings=12,
         rotation_quaternion=basis.to_quaternion(),
     )
-
-# Small segmented rattle at the farthest tail tip from the head.
-head_world = src_to_world(Vector((-0.032, eye_mid.y, 0.026)))
-tail_vertex = max(
-    body.data.vertices,
-    key=lambda vertex: (Vector((vertex.co.x, vertex.co.y, 0.0)) - Vector((head_world.x, head_world.y, 0.0))).length,
-)
-tail = tail_vertex.co.copy()
-tail_direction = Vector((tail.x - head_world.x, tail.y - head_world.y, 0.0)).normalized()
-rattle_parts = []
-for i in range(4):
-    center = tail + tail_direction * (i * 0.072)
-    radius = 0.085 - i * 0.012
-    rattle_parts.append(
-        uv_sphere(f"RattleSegment{i}", center, (radius, radius, radius * 0.82), rattle_mat, segments=20, rings=12)
-    )
-bpy.context.view_layer.update()
-for part in rattle_parts:
-    bpy.context.view_layer.objects.active = part
-    part.select_set(True)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    part.select_set(False)
-for part in rattle_parts:
-    part.select_set(True)
-bpy.context.view_layer.objects.active = rattle_parts[0]
-bpy.ops.object.join()
-bpy.context.object.name = "Rattle"
-bpy.ops.object.select_all(action="DESELECT")
 
 # Bake every object's transform into mesh data, then orient the strike pose
 # toward the Three.js camera (+Z after glTF Y-up conversion).

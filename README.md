@@ -1,6 +1,6 @@
 # slink — Rattlesnake / Static Study
 
-A static 3D strike-pose study built with Three.js and Blender. The coiled body, original head, scale textures, and cut lower jaw all come from the user-supplied Cyprus Racer model; the same source head is raised and opened along the mouth line, with procedural fangs, tongue, dark red eyes, mouth cavity, and tail rattle completing the pose.
+A static 3D strike-pose study built with Three.js and Blender. The coiled body, original head, scale textures, and cut lower jaw all come from the user-supplied Cyprus Racer model; the same source head is raised and opened along the mouth line, with procedural fangs, tongue, dark red eyes, and mouth cavity completing the pose.
 
 > The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth/tail details are procedural modifications. This is not a scanned photoreal render. The motion and behavior systems remain in source but are intentionally not mounted in this static-first version.
 
@@ -30,7 +30,7 @@ blender --background --python scripts/prepare_cyprus_snake.py -- src/assets/mode
 blender --background --python scripts/validate_static_snake.py -- src/assets/models/staticRattlesnake.glb
 ```
 
-The preparation script preserves the Cyprus Racer mesh/UVs/embedded texture maps, raises the original head and neck along geodesic distances, cuts the original head along the mouth line to open its lower jaw, and adds only the missing mouth details and rattle. No self-drawn head or neck is used. The validator checks the source vertex/UV/material data, the cut jaw's source material, the required parts, finite geometry, and rattle attachment.
+The preparation script preserves the Cyprus Racer mesh/UVs/embedded texture maps, raises the original head and neck along geodesic distances, cuts the original head along the mouth line to open its lower jaw, and adds only the missing mouth details. No self-drawn head or neck is used. The validator checks the source vertex/UV/material data, the cut jaw's source material, the required parts, and finite geometry.
 
 The initial procedural draft is preserved in Git history at commit `8b50269`. Its legacy generator, `scripts/make_static_snake.py`, now requires an explicit output filename so it cannot overwrite the active Cyprus-based asset by accident. The old self-drawn head donor was removed from the active pipeline.
 
@@ -38,7 +38,7 @@ The initial procedural draft is preserved in Git history at commit `8b50269`. It
 
 The body and scale base is **“Model 60A - Cyprus Racer Snake” by DigitalLife3D**, from [Sketchfab](https://sketchfab.com/3d-models/model-60a-cyprus-racer-snake-35b264837a694377b009c6e2d500e7af), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
-Changes made here: the source mesh's body and head are used as the base; the head/neck is raised along geodesic distances, the source lower jaw is cut open around its hinge, and a mouth cavity, fangs, red forked tongue, dark red eyes, and tail rattle were added for the static strike pose. No endorsement by the original creator is implied.
+Changes made here: the source mesh's body and head are used as the base; the head/neck is raised along geodesic distances, the source lower jaw is cut open around its hinge, and a mouth cavity, fangs, red forked tongue, and dark red eyes were added for the static strike pose. No endorsement by the original creator is implied.
 
 **CC BY-NC permits non-commercial use only.** Obtain separate permission from DigitalLife3D before commercial use or distribution.
 
