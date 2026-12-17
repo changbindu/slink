@@ -1,4 +1,4 @@
-"""Generate a posed, coiled rattlesnake hero asset as a local GLB.
+"""Legacy procedural draft generator; the active Cyprus-based pipeline is prepare_cyprus_snake.py.
 
 Blender coordinates use +Z up and -Y forward. The glTF exporter converts
 this to Three.js' Y-up world, leaving the snake's face toward camera +Z.
@@ -12,9 +12,12 @@ from mathutils import Vector
 
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-output_path = os.path.abspath(
-    argv[0] if argv else "src/assets/models/staticRattlesnake.glb"
-)
+if not argv:
+    raise SystemExit(
+        "legacy procedural generator requires an explicit output path; "
+        "use scripts/prepare_cyprus_snake.py for the active static model"
+    )
+output_path = os.path.abspath(argv[0])
 if not output_path.lower().endswith(".glb"):
     raise SystemExit("output path must end in .glb")
 os.makedirs(os.path.dirname(output_path), exist_ok=True)

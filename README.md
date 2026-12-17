@@ -33,6 +33,8 @@ blender --background --python scripts/validate_static_snake.py -- src/assets/mod
 
 The preparation script preserves the Cyprus Racer body mesh, UVs, and embedded texture maps, raises the head/neck into a strike pose, then adds a static jaw, mouth cavity, fangs, forked tongue, and rattle. The validator checks the source vertex/UV/material data and the final asset's named parts, geometry, coordinates, and normals.
 
+The initial procedural draft is preserved in Git history at commit `8b50269`. Its legacy generator, `scripts/make_static_snake.py`, now requires an explicit output filename so it cannot overwrite the active Cyprus-based asset by accident.
+
 ### Base model attribution
 
 The body and scale base is **“Model 60A - Cyprus Racer Snake” by DigitalLife3D**, from [Sketchfab](https://sketchfab.com/3d-models/model-60a-cyprus-racer-snake-35b264837a694377b009c6e2d500e7af), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
