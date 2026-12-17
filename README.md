@@ -1,6 +1,12 @@
-# slink — Rattlesnake / Autonomous Study
+# slink — AI-built snake pet
+
+> **Project status: Work in progress (WIP).** This project is still under active development; the model, animation, materials, camera, and interaction behavior may change or be incomplete.
 
 An autonomous 3D snake study built with Three.js and Blender. The coiled body, original head, scale textures, and cut lower jaw all come from the user-supplied Cyprus Racer model; the same source head is raised and opened along the mouth line, with procedural fangs, tongue, dark red eyes, and mouth cavity completing the pose.
+
+![slink — AI-built snake pet preview](docs/preview.png)
+
+*Current work-in-progress preview: Cyprus Racer–based snake with autonomous skeletal motion.*
 
 > The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth details are procedural modifications. This is not a scanned photoreal render. The snake moves autonomously using a procedural skeletal rig; no mouse tracking or user interaction is mounted.
 
@@ -14,7 +20,7 @@ npm run build               # type-check + production build
 npm run preview             # serve dist/
 ```
 
-The view does not react to mouse movement. It runs an autonomous idle animation: gentle body undulation, breathing-like curvature, slow head observation sway, subtle jaw motion, and periodic tongue flicks driven by sinusoidal waves plus smooth noise. The asset is loaded locally from the built application; there are no runtime model downloads.
+The view does not react to mouse movement yet. It runs an autonomous idle animation: gentle body undulation, breathing-like curvature, slow head observation sway, subtle jaw motion, and periodic tongue flicks driven by sinusoidal waves plus smooth noise. The asset is loaded locally from the built application; there are no runtime model downloads. Interactive mouse behaviors and the XPBD behavior system are planned follow-up work and are not mounted in this version.
 
 ## Blender asset pipeline
 
@@ -64,10 +70,11 @@ src/
 ├── snake/StaticSnake.ts                 # GLB loading, ground centering, camera fit, autonomous rig animation
 ├── core/SceneManager.ts                 # renderer, studio environment and ground
 ├── rendering/                           # lights, camera focus, bloom and bokeh
-├── main.ts                              # static-only presentation entry point
+├── main.ts                              # autonomous presentation entry point
+├── config/                              # scene / animation configuration values
 ├── behavior/                            # existing FSM, currently unmounted
 ├── physics/                              # existing XPBD constraints, currently unmounted
 └── snake/                                # existing animated snake system, currently unmounted
 ```
 
-The static entry does not instantiate `InputManager`, `Snake`, `TimeManager`, or the behavior controller. Those modules are retained for a later interaction pass. The supplied CC0 Japanese pit viper candidate is not used because its pose is stretched out and its coloration does not match the selected reference.
+The current entry does not instantiate `InputManager`, `Snake`, `TimeManager`, or the behavior controller. Those modules are retained for a later interaction pass. The supplied CC0 Japanese pit viper candidate is not used because its pose is stretched out and its coloration does not match the selected reference.

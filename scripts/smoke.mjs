@@ -28,7 +28,7 @@ try {
     screenBounds: window.__slinkStaticScreenBounds,
     canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
   }));
-  if (!desktop.title.includes('AUTONOMOUS')) throw new Error('HUD does not identify autonomous rattlesnake study');
+  if (!desktop.title.includes('AI-BUILT SNAKE PET')) throw new Error('HUD does not identify the snake study');
   if (!desktop.bounds || !['x', 'y', 'z'].every((key) => Number.isFinite(desktop.bounds[key]) && desktop.bounds[key] > 0)) {
     throw new Error('static model bounds were not reported or are invalid');
   }
