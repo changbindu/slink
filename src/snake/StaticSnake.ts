@@ -99,6 +99,14 @@ export class StaticSnake {
     const head = this.root.getObjectByName('SnakeHead');
     if (head) {
       new THREE.Box3().setFromObject(head).getCenter(this.focusPoint);
+    } else {
+      const leftEye = this.root.getObjectByName('EyeL');
+      const rightEye = this.root.getObjectByName('EyeR');
+      if (leftEye && rightEye) {
+        const leftCenter = new THREE.Box3().setFromObject(leftEye).getCenter(new THREE.Vector3());
+        const rightCenter = new THREE.Box3().setFromObject(rightEye).getCenter(new THREE.Vector3());
+        this.focusPoint.copy(leftCenter).add(rightCenter).multiplyScalar(0.5);
+      }
     }
   }
 

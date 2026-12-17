@@ -1,4 +1,4 @@
-"""Validate the exported static rattlesnake GLB in Blender."""
+"""Validate the Cyprus source asset and the derived static rattlesnake GLB."""
 
 import bpy
 import math
@@ -7,7 +7,6 @@ import sys
 
 REQUIRED_OBJECTS = {
     "SnakeBody",
-    "SnakeHead",
     "MouthCavity",
     "LowerJaw",
     "EyeL",
@@ -32,15 +31,57 @@ asset_path = os.path.abspath(argv[0])
 if not os.path.isfile(asset_path):
     fail("asset does not exist: " + asset_path)
 
+repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+source_path = os.path.join(repo_root, "src/assets/models/cyprusRacerSource.glb")
+if not os.path.isfile(source_path):
+    fail("Cyprus Racer source is missing: " + source_path)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+result = bpy.ops.import_scene.gltf(filepath=source_path)
+if "FINISHED" not in result:
+    fail("Blender did not finish importing the Cyprus Racer source")
+
+source_body = next(
+    (obj for obj in bpy.context.scene.objects if obj.name == "body_sculptPose"),
+    None,
+)
+if source_body is None or source_body.type != "MESH":
+    fail("Cyprus source is missing the body_sculptPose mesh")
+if len(source_body.data.vertices) < 90_000:
+    fail(f"Cyprus source body has too few vertices: {len(source_body.data.vertices)}")
+if len(source_body.data.uv_layers) == 0:
+    fail("Cyprus source body has no UV layer")
+source_has_texture = any(
+    node.type == "TEX_IMAGE" and node.image
+    for material in source_body.data.materials
+    if material and material.use_nodes
+    for node in material.node_tree.nodes
+)
+if not source_has_texture:
+    fail("Cyprus source body material has no embedded image texture")
+source_vertex_count = len(source_body.data.vertices)
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 result = bpy.ops.import_scene.gltf(filepath=asset_path)
 if "FINISHED" not in result:
-    fail("Blender did not finish importing the GLB")
+    fail("Blender did not finish importing the derived GLB")
 
 objects = {obj.name: obj for obj in bpy.context.scene.objects}
 missing = REQUIRED_OBJECTS - objects.keys()
 if missing:
     fail("missing named mesh objects: " + ", ".join(sorted(missing)))
+
+if len(objects["SnakeBody"].data.vertices) < 90_000:
+    fail("final SnakeBody does not preserve the high-detail Cyprus mesh")
+
+final_has_texture = any(
+    node.type == "TEX_IMAGE" and node.image
+    for material in objects["SnakeBody"].data.materials
+    if material and material.use_nodes
+    for node in material.node_tree.nodes
+)
+if not final_has_texture:
+    fail("final SnakeBody lost the Cyprus embedded texture maps")
 
 for name in sorted(REQUIRED_OBJECTS):
     obj = objects[name]
@@ -58,4 +99,31 @@ for name in sorted(REQUIRED_OBJECTS):
         if not all(math.isfinite(float(value)) for value in polygon.normal):
             fail(f"{name} has non-finite polygon normals")
 
-print("VALIDATED", asset_path, "objects:", len(REQUIRED_OBJECTS))
+def world_bounds(obj):
+    points = [obj.matrix_world @ vertex.co for vertex in obj.data.vertices]
+    return (
+        tuple(min(point[i] for point in points) for i in range(3)),
+        tuple(max(point[i] for point in points) for i in range(3)),
+    )
+
+
+body_min, body_max = world_bounds(objects["SnakeBody"])
+rattle_min, rattle_max = world_bounds(objects["Rattle"])
+gap_axes = [
+    max(0.0, body_min[i] - rattle_max[i], rattle_min[i] - body_max[i])
+    for i in range(3)
+]
+rattle_gap = math.sqrt(sum(gap * gap for gap in gap_axes))
+if rattle_gap > 0.15:
+    fail(f"rattle is detached from the body (gap {rattle_gap:.3f})")
+
+print(
+    "VALIDATED",
+    asset_path,
+    "objects:",
+    len(REQUIRED_OBJECTS),
+    "Cyprus source vertices:",
+    source_vertex_count,
+    "rattle gap:",
+    round(rattle_gap, 4),
+)
