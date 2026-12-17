@@ -1,89 +1,73 @@
-# slink — 24 NEST
+# slink — Rattlesnake / Static Study
 
-An AI-built interactive 3D virtual snake pet powered by Three.js. Featuring procedural animation, lifelike movement, autonomous behaviors, and real-time mouse interaction.
+A static 3D strike-pose study built with Three.js and Blender. The coiled body and scale materials use the user-supplied Cyprus Racer model; a raised neck, open jaw, ivory fangs, forked red tongue, dark red eyes, and tail rattle complete the pose.
 
-## The snake is not an animation loop
+> The body is a detailed supplied asset, while the raised pose and mouth details are a procedural modification. This is not a scanned photoreal render. The motion and behavior systems remain in source but are intentionally not mounted in this static-first version.
 
-The body is a **simulated** soft-body chain (Verlet + XPBD constraints), the head is driven by a **spring-damper controller**, and behavior comes from an **8-state finite state machine** that reacts to the actual mouse position, distance, speed and dwell time — never a canned sequence.
-
-## Behavior cycle
-
-```
-CRUISE → TRACK → RAISE → COIL → STRIKE → RECOIL → RETREAT → RECOVER → CRUISE
-```
-
-with non-linear exits (target leaves → cancel; mouse moving fast → strike suppressed; attack locked at launch → no mid-flight retargeting; cooldown after each strike).
-
-## Install & run
+## Run
 
 ```bash
 npm install
-npm run dev      # dev server (default http://localhost:5173)
-npm run build    # type-check + production build to dist/
-npm run preview  # serve the production build
+npm run dev                 # http://localhost:5173
+npm run dev -- --host 0.0.0.0  # LAN access
+npm run build               # type-check + production build
+npm run preview             # serve dist/
 ```
 
-## Asset pipeline (Blender)
+The static view does not react to mouse movement. The asset is loaded locally from the built application; there are no runtime model downloads.
 
-The serpent head is modeled procedurally in Blender and exported as GLB:
+## Blender asset pipeline
+
+Requires Blender 5.x. Local source assets:
+
+- `src/assets/models/cyprusRacerSource.glb` — supplied coiled body/scale base with embedded materials.
+- `src/assets/models/strikeHeadDonor.glb` — procedural head and open-mouth detail donor.
+- `src/assets/models/staticRattlesnake.glb` — derived asset loaded by the app.
+
+Regenerate and validate with:
 
 ```bash
-blender --background --python scripts/make_head.py -- src/assets/models/snakeHead.glb
+blender --background --python scripts/prepare_cyprus_snake.py -- src/assets/models/staticRattlesnake.glb
+blender --background --python scripts/validate_static_snake.py -- src/assets/models/staticRattlesnake.glb
 ```
 
-- Metaball sculpt (V-shaped skull, supraocular brow, heat-pit indents) → baked to mesh → Laplacian smoothing → spherical UV projection.
-- The GLB contains named nodes `Head`, `Jaw` (origin at the hinge), `EyeL`, `EyeR` (origins at eye centers) which `SnakeHead` binds to the jaw articulation and eye-tracking controllers at runtime.
-- Eyes glow via an emissive amber material + a vertical-slit pupil mesh; the bloom pass makes them burn.
+The preparation script preserves the Cyprus Racer body mesh, UVs, and embedded texture maps, raises the head/neck into a strike pose, then adds a static jaw, mouth cavity, fangs, forked tongue, and rattle. The validator checks the source vertex/UV/material data and the final asset's named parts, geometry, coordinates, and normals.
 
-## Development verification
+### Base model attribution
+
+The body and scale base is **“Model 60A - Cyprus Racer Snake” by DigitalLife3D**, from [Sketchfab](https://sketchfab.com/3d-models/model-60a-cyprus-racer-snake-35b264837a694377b009c6e2d500e7af), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
+Changes made here: the source mesh is used as the coiled body base; a raised neck, open jaw, fangs, red forked tongue, eye treatment, and tail rattle were added for the static strike pose. No endorsement by the original creator is implied.
+
+**CC BY-NC permits non-commercial use only.** Obtain separate permission from DigitalLife3D before commercial use or distribution.
+
+## Browser verification
+
+Start the production preview on port 4173, then run:
 
 ```bash
-node scripts/smoke.mjs   # headless Chrome: drives the FSM with synthetic mouse input,
-                         # collects console errors, saves smoke.png
+npm run build
+npx vite preview --port 4173
+# in another terminal:
+node scripts/smoke.mjs
 ```
 
-Move the mouse. That's it.
+The smoke check waits for the local GLB to load, checks the static HUD, framing bounds, raised pose and depth focus, tests desktop (`1280×720`) and mobile (`390×844`) canvas sizing, captures `smoke.png` / `smoke-mobile.png`, and fails on browser errors.
 
-- Far away — the snake glances at it but keeps cruising.
-- Mid distance — it turns and follows.
-- Close — the front body lifts, faces you, coils into an S, then strikes with limited target prediction.
-- After the bite: recoil whip, tongue flick, slow retreat, cooldown.
-- Leave the window — it smoothly returns to autonomous wandering.
-
-## Architecture
+## Structure
 
 ```text
 src/
-├── config/        scene / snake / behavior parameters (single source of truth)
-├── core/          SceneManager, RenderLoop, TimeManager (fixed 120 Hz), InputManager
-├── physics/       XPBD solver types, distance + bending + collision constraints
-├── snake/         SnakeDynamics, SnakeGeometry (PTF tube), SnakeBody, SnakeHead,
-│                  HeadController (spring), HeadAim, TongueController
-├── behavior/      FSM + 8 behavior states + BehaviorController (parameter blending)
-├── assets/models/ snakeHead.glb (generated by scripts/make_head.py)
-└── rendering/     MaterialFactory (procedural rattlesnake scale textures, glowing eyes),
-                    LightingSetup, CameraController (macro + focus tracking),
-                    PostProcessing (bloom + bokeh)
+├── assets/models/cyprusRacerSource.glb  # supplied coiled body and scales
+├── assets/models/strikeHeadDonor.glb    # procedural open-mouth head details
+├── assets/models/staticRattlesnake.glb  # derived Blender hero asset
+├── snake/StaticSnake.ts                 # GLB loading, ground centering, camera fit
+├── core/SceneManager.ts                 # renderer, studio environment and ground
+├── rendering/                           # lights, camera focus, bloom and bokeh
+├── main.ts                              # static-only presentation entry point
+├── behavior/                            # existing FSM, currently unmounted
+├── physics/                              # existing XPBD constraints, currently unmounted
+└── snake/                                # existing animated snake system, currently unmounted
 ```
 
-### Key algorithms
-
-- **Body dynamics** (`SnakeDynamics`): 64 Verlet particles at 120 Hz fixed step; distance constraints keep segment length, bending constraints (i↔i+2, over-extension only) prevent kinks while allowing S-curves; behavior-provided *posture targets* raise the neck and bow it into the strike coil; ground/arena collision; traveling lateral undulation wave with per-node phase noise.
-- **Geometry** (`SnakeGeometry`): the centerline is resampled through a Catmull-Rom curve (110 samples), a tube (20 radial segments) is generated along **Parallel Transport Frames**, so cross-sections never twist. All buffers are pre-allocated; per-frame updates write in place.
-- **Head control** (`HeadController`): `a = k(T − H) − cV` spring; behaviors reshape `k`, `c` and target `T` per state (cruise soft → strike very stiff), producing inertia, overshoot and recoil naturally.
-- **Behavior blending** (`BehaviorController`): every numeric motion parameter is exponentially damped between states, so transitions are always continuous.
-- **Materials**: procedural canvas texture — amber glaze with cream reticulated web pattern (matching the reference photo), `MeshPhysicalMaterial` with `clearcoat: 1.0` for the glazed toy look. Room-environment IBL, warm key + warm fill + cool rim lights, macro FOV, bloom + bokeh depth of field with focus tracking the head, automatic quality degradation.
-
-## Tuning
-
-All parameters live in `src/config/`:
-
-- `behaviorConfig.ts` — perception radii (`awareness/tracking/alert/strikeRadius`), `windupDuration`, `strikeSpeed`, `attackCooldown`, tongue timing, etc.
-- `snakeConfig.ts` — node count, body length, radius profile (`radiusAt`), sim rate, undulation defaults.
-- `sceneConfig.ts` — camera, DOF, bloom, arena size.
-
-## Stability notes
-
-- Fixed-step accumulator with spiral-of-death guard; tab blur pauses the loop and resume never teleports the snake.
-- Mouse leaving the window invalidates the target; behaviors exit gracefully back to `CRUISE`.
-- Head position and arena are hard-clamped; pixel ratio capped; bokeh disabled automatically if FPS stays under 40.
+The static entry does not instantiate `InputManager`, `Snake`, `TimeManager`, or the behavior controller. Those modules are retained for a later interaction pass. The supplied CC0 Japanese pit viper candidate is not used because its pose is stretched out and its coloration does not match the selected reference.
