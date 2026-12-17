@@ -23,6 +23,7 @@ try {
     bounds: window.__slinkStaticBounds,
     focus: window.__slinkStaticFocus,
     bokehFocus: window.__slinkBokehFocusDistance,
+    screenBounds: window.__slinkStaticScreenBounds,
     canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
   }));
   if (!desktop.title.includes('STATIC STUDY')) throw new Error('HUD does not identify static rattlesnake study');
@@ -36,6 +37,13 @@ try {
   if (!Number.isFinite(desktop.bokehFocus) || desktop.bokehFocus <= 0) {
     throw new Error('bokeh depth focus is not a valid camera-space distance');
   }
+  if (!desktop.screenBounds ||
+      desktop.screenBounds.left < 0 ||
+      desktop.screenBounds.top < 0 ||
+      desktop.screenBounds.right > 1280 ||
+      desktop.screenBounds.bottom > 720) {
+    throw new Error('desktop model projection is outside the viewport: ' + JSON.stringify(desktop.screenBounds));
+  }
   if (desktop.canvas.width !== 1280 || desktop.canvas.height !== 720) {
     throw new Error('desktop canvas did not fill viewport: ' + JSON.stringify(desktop.canvas));
   }
@@ -46,8 +54,18 @@ try {
     () => document.querySelector('canvas')?.getBoundingClientRect().width === 390,
     { timeout: 5000 },
   );
-  const mobileCanvas = await page.$eval('canvas', (el) => el.getBoundingClientRect().toJSON());
-  if (mobileCanvas.height !== 844) throw new Error('mobile canvas did not resize: ' + JSON.stringify(mobileCanvas));
+  const mobile = await page.evaluate(() => ({
+    canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
+    bounds: window.__slinkStaticScreenBounds,
+  }));
+  if (mobile.canvas.height !== 844) throw new Error('mobile canvas did not resize: ' + JSON.stringify(mobile.canvas));
+  if (!mobile.bounds ||
+      mobile.bounds.left < 0 ||
+      mobile.bounds.top < 0 ||
+      mobile.bounds.right > 390 ||
+      mobile.bounds.bottom > 844) {
+    throw new Error('mobile model projection is outside the viewport: ' + JSON.stringify(mobile.bounds));
+  }
   await page.screenshot({ path: 'smoke-mobile.png' });
 
   if (errors.length) throw new Error(errors.join('\n'));

@@ -6,6 +6,7 @@ declare global {
     __slinkStaticReady?: boolean;
     __slinkStaticBounds?: { x: number; y: number; z: number };
     __slinkStaticFocus?: { x: number; y: number; z: number };
+    __slinkStaticScreenBounds?: { left: number; top: number; right: number; bottom: number };
     __slinkBokehFocusDistance?: number;
   }
 }
@@ -40,6 +41,7 @@ export class StaticSnake {
     window.__slinkStaticReady = false;
     window.__slinkStaticBounds = undefined;
     window.__slinkStaticFocus = undefined;
+    window.__slinkStaticScreenBounds = undefined;
 
     new GLTFLoader().load(
       new URL('../assets/models/staticRattlesnake.glb', import.meta.url).href,
@@ -117,6 +119,7 @@ export class StaticSnake {
     this.measure();
     const size = this.bounds.getSize(new THREE.Vector3());
     const center = this.bounds.getCenter(this.framingCenter);
+    center.y -= size.y * 0.3;
     const elevation = THREE.MathUtils.degToRad(20);
     const yaw = THREE.MathUtils.degToRad(38);
     const verticalProjected =
@@ -129,7 +132,7 @@ export class StaticSnake {
     const horizontalProjected = size.x * Math.cos(yaw) + size.z * Math.sin(yaw);
     const fitWidth = horizontalProjected / (2 * Math.tan(horizontalFov / 2));
     const fitHeight = verticalProjected / (2 * Math.tan(verticalFov / 2));
-    const distance = Math.max(fitWidth, fitHeight) * 1.0;
+    const distance = Math.max(fitWidth, fitHeight) * 1.2;
 
     this.camera.position.set(
       center.x + Math.sin(yaw) * Math.cos(elevation) * distance,
@@ -140,5 +143,33 @@ export class StaticSnake {
     this.camera.far = distance * 5 + size.length();
     this.camera.lookAt(center);
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+    this.updateScreenBounds();
+  }
+
+  private updateScreenBounds(): void {
+    const min = this.bounds.min;
+    const max = this.bounds.max;
+    const point = new THREE.Vector3();
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+
+    for (const x of [min.x, max.x]) {
+      for (const y of [min.y, max.y]) {
+        for (const z of [min.z, max.z]) {
+          point.set(x, y, z).project(this.camera);
+          const sx = (point.x + 1) * 0.5 * window.innerWidth;
+          const sy = (1 - point.y) * 0.5 * window.innerHeight;
+          left = Math.min(left, sx);
+          top = Math.min(top, sy);
+          right = Math.max(right, sx);
+          bottom = Math.max(bottom, sy);
+        }
+      }
+    }
+
+    window.__slinkStaticScreenBounds = { left, top, right, bottom };
   }
 }
