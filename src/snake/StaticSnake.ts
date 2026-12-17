@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { noise1 } from '../utils/Noise';
 
 declare global {
   interface Window {
@@ -8,7 +9,27 @@ declare global {
     __slinkStaticFocus?: { x: number; y: number; z: number };
     __slinkStaticScreenBounds?: { left: number; top: number; right: number; bottom: number };
     __slinkBokehFocusDistance?: number;
+    __slinkRigReady?: boolean;
+    __slinkHeadWorld?: { x: number; y: number; z: number };
   }
+}
+
+interface RigBone {
+  bone: THREE.Bone;
+  restQuat: THREE.Quaternion;
+  restScale: THREE.Vector3;
+  localUp: THREE.Vector3;
+  localBend: THREE.Vector3;
+}
+
+interface SnakeRig {
+  body: RigBone[];
+  head: RigBone | null;
+  jaw: RigBone | null;
+  tongue: RigBone | null;
+  rootIndex: number;
+  headRestWorld: THREE.Vector3;
+  focusBase: THREE.Vector3;
 }
 
 /**
@@ -22,6 +43,12 @@ export class StaticSnake {
   readonly root = new THREE.Group();
   readonly bounds = new THREE.Box3();
   private samplePoints: THREE.Vector3[] = [];
+  private rig: SnakeRig | null = null;
+  private readonly tempHead = new THREE.Vector3();
+  private readonly tempDelta = new THREE.Vector3();
+  private readonly tempQuatA = new THREE.Quaternion();
+  private readonly tempQuatB = new THREE.Quaternion();
+  private readonly tempQuatDelta = new THREE.Quaternion();
 
   private readonly camera: THREE.PerspectiveCamera;
   private readonly fallbackMaterial = new THREE.MeshPhysicalMaterial({
@@ -61,6 +88,7 @@ export class StaticSnake {
 
         scene.add(this.root);
         this.centerOnGround();
+        this.setupRig();
         this.fitCamera();
         window.__slinkStaticReady = true;
         window.__slinkStaticBounds = {
@@ -112,6 +140,150 @@ export class StaticSnake {
         const rightCenter = new THREE.Box3().setFromObject(rightEye).getCenter(new THREE.Vector3());
         this.focusPoint.copy(leftCenter).add(rightCenter).multiplyScalar(0.5);
       }
+    }
+  }
+
+  private setupRig(): void {
+    this.root.updateMatrixWorld(true);
+    const bones: THREE.Bone[] = [];
+    this.root.traverse((object) => {
+      if ((object as THREE.Bone).isBone) bones.push(object as THREE.Bone);
+    });
+    const bodyEntries: Array<{ index: number; bone: THREE.Bone }> = [];
+    for (const bone of bones) {
+      const match = /^RigBody_(\d+)$/.exec(bone.name);
+      if (match) bodyEntries.push({ index: Number(match[1]), bone });
+    }
+    bodyEntries.sort((a, b) => a.index - b.index);
+    const headBone = bones.find((bone) => bone.name === 'RigHead') ?? null;
+    const jawBone = bones.find((bone) => bone.name === 'RigJaw') ?? null;
+    const tongueBone = bones.find((bone) => bone.name === 'RigTongue') ?? null;
+    if (bodyEntries.length === 0 || !headBone) {
+      console.warn('Snake rig bones were not found in GLB');
+      window.__slinkRigReady = false;
+      return;
+    }
+
+    const upWorld = new THREE.Vector3(0, 1, 0);
+    const makeRigBone = (bone: THREE.Bone): RigBone => {
+      const worldQuat = new THREE.Quaternion();
+      bone.getWorldQuaternion(worldQuat);
+      const inverseWorld = worldQuat.clone().invert();
+      const boneDir = new THREE.Vector3(0, 1, 0).applyQuaternion(worldQuat).normalize();
+      const bendWorld = new THREE.Vector3().crossVectors(boneDir, upWorld);
+      if (bendWorld.lengthSq() < 0.04) bendWorld.set(0, 0, 1);
+      bendWorld.normalize();
+      return {
+        bone,
+        restQuat: bone.quaternion.clone(),
+        restScale: bone.scale.clone(),
+        localUp: upWorld.clone().applyQuaternion(inverseWorld).normalize(),
+        localBend: bendWorld.clone().applyQuaternion(inverseWorld).normalize(),
+      };
+    };
+
+    this.rig = {
+      body: bodyEntries.map((entry) => makeRigBone(entry.bone)),
+      head: makeRigBone(headBone),
+      jaw: jawBone ? makeRigBone(jawBone) : null,
+      tongue: tongueBone ? makeRigBone(tongueBone) : null,
+      rootIndex: Math.floor(bodyEntries.length / 2),
+      headRestWorld: headBone.getWorldPosition(new THREE.Vector3()),
+      focusBase: this.focusPoint.clone(),
+    };
+    window.__slinkRigReady = true;
+  }
+
+  private applyBoneDelta(data: RigBone, upAngle: number, bendAngle: number): void {
+    this.tempQuatA.setFromAxisAngle(data.localUp, upAngle);
+    this.tempQuatB.setFromAxisAngle(data.localBend, bendAngle);
+    this.tempQuatDelta.copy(this.tempQuatA).multiply(this.tempQuatB);
+    data.bone.quaternion.copy(data.restQuat).multiply(this.tempQuatDelta);
+  }
+
+  private tongueExtension(time: number): number {
+    const period = 5.1;
+    const cycle = Math.floor(time / period);
+    const start = 0.8 + 0.7 * (0.5 + 0.5 * noise1(cycle * 2.3 + 1.7));
+    const local = time - cycle * period - start;
+    if (local < 0 || local > 1.35) return 0;
+    if (local < 0.16) {
+      const x = local / 0.16;
+      return x * x * (3 - 2 * x);
+    }
+    if (local < 0.85) return 1;
+    const x = (local - 0.85) / 0.5;
+    return 1 - x * x * (3 - 2 * x);
+  }
+
+  /** Advance the autonomous skeletal motion (no pointer input involved). */
+  update(now: number): void {
+    const rig = this.rig;
+    if (!rig) return;
+    const time = now;
+
+    for (let i = 0; i < rig.body.length; i++) {
+      const rel = i - rig.rootIndex;
+      if (rel === 0) {
+        this.applyBoneDelta(rig.body[i], 0, 0);
+        continue;
+      }
+      const reach = Math.min(1, Math.abs(rel) / 5);
+      const envelope = 0.32 + 0.68 * reach;
+      const yaw = envelope * (
+        0.013 * Math.sin(time * 0.92 - i * 0.41) +
+        0.005 * noise1(time * 0.31 + i * 0.57)
+      );
+      const bend = envelope * (
+        0.0055 * Math.sin(time * 0.63 - i * 0.27 + 1.2) +
+        0.0025 * noise1(time * 0.25 + i * 1.33 + 4.0)
+      );
+      this.applyBoneDelta(rig.body[i], yaw, bend);
+    }
+
+    if (rig.head) {
+      const yaw =
+        0.055 * Math.sin(time * 0.33) +
+        0.022 * noise1(time * 0.19 + 2.1) +
+        0.010 * Math.sin(time * 0.71 + 1.4);
+      const bend =
+        0.032 * Math.sin(time * 0.47 + 0.8) +
+        0.016 * noise1(time * 0.23 + 6.2);
+      this.applyBoneDelta(rig.head, yaw, bend);
+    }
+
+    const tongueExt = this.tongueExtension(time);
+    if (rig.jaw) {
+      const jaw =
+        0.020 * Math.sin(time * 0.76 + 0.6) +
+        0.011 * noise1(time * 0.34 + 3.4) +
+        0.016 * tongueExt;
+      this.applyBoneDelta(rig.jaw, 0, jaw);
+    }
+
+    if (rig.tongue) {
+      const scale = 0.08 + 0.92 * tongueExt;
+      rig.tongue.bone.scale.set(
+        rig.tongue.restScale.x,
+        rig.tongue.restScale.y * scale,
+        rig.tongue.restScale.z,
+      );
+      const wiggleYaw = 0.09 * Math.sin(time * 16.0) * tongueExt;
+      const wiggleBend = 0.055 * Math.sin(time * 12.5 + 1.0) * tongueExt;
+      this.applyBoneDelta(rig.tongue, wiggleYaw, wiggleBend);
+    }
+
+    // Keep the depth-of-field focus attached to the gently moving head.
+    if (rig.head) {
+      this.root.updateMatrixWorld(true);
+      rig.head.bone.getWorldPosition(this.tempHead);
+      this.tempDelta.subVectors(this.tempHead, rig.headRestWorld);
+      this.focusPoint.copy(rig.focusBase).add(this.tempDelta);
+      window.__slinkHeadWorld = {
+        x: this.tempHead.x,
+        y: this.tempHead.y,
+        z: this.tempHead.z,
+      };
     }
   }
 

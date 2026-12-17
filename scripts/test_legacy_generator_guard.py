@@ -10,7 +10,7 @@ generator = os.path.join(repo_root, "scripts", "make_static_snake.py")
 
 with tempfile.TemporaryDirectory(prefix="slink-generator-guard-", dir="/tmp/opencode") as temp:
     result = subprocess.run(
-        ["blender", "--background", "--python", generator],
+        ["blender", "--background", "--python-exit-code", "1", "--python", generator],
         cwd=temp,
         capture_output=True,
         text=True,

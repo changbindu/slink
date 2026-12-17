@@ -104,6 +104,33 @@ geo_layer = bm.verts.layers.float.new("geo")
 for vertex in bm.verts:
     vertex[geo_layer] = geo_dist[vertex.index]
 
+# Body arc parameter from the neck base to the tail. Using a second geodesic
+# origin just past the cut head gives clean cross-section rings for a spine rig.
+neck_candidates = [
+    v for v in bm.verts
+    if HEAD_RADIUS + 0.002 <= v[geo_layer] <= HEAD_RADIUS + 0.016
+]
+if not neck_candidates:
+    raise SystemExit("Could not locate neck base for the spine rig")
+arc_start = max(neck_candidates, key=lambda v: v.co.x)
+arc_dist = {arc_start.index: 0.0}
+queue = [(0.0, arc_start.index)]
+while queue:
+    d, idx = heapq.heappop(queue)
+    if d != arc_dist.get(idx):
+        continue
+    vertex = bm.verts[idx]
+    for edge in vertex.link_edges:
+        other = edge.other_vert(vertex)
+        nd = d + (other.co - vertex.co).length
+        if nd < arc_dist.get(other.index, 1e9):
+            arc_dist[other.index] = nd
+            heapq.heappush(queue, (nd, other.index))
+
+arc_layer = bm.verts.layers.float.new("arc")
+for vertex in bm.verts:
+    vertex[arc_layer] = arc_dist.get(vertex.index, 0.0)
+
 source_head_points = [vertex.co.copy() for vertex in bm.verts if vertex[geo_layer] <= HEAD_RADIUS]
 snout_points = [p for p in source_head_points if p.x < -0.043]
 if not snout_points:
@@ -193,6 +220,12 @@ for part in (bm_body, bm_jaw):
     loose = [v for v in part.verts if not v.link_faces]
     if loose:
         bmesh.ops.delete(part, geom=loose, context="VERTS")
+bm_body.verts.ensure_lookup_table()
+bm_body.verts.index_update()
+body_geo_layer = bm_body.verts.layers.float["geo"]
+body_arc_layer = bm_body.verts.layers.float["arc"]
+body_geo_values = [v[body_geo_layer] for v in bm_body.verts]
+body_arc_values = [v[body_arc_layer] for v in bm_body.verts]
 bm.free()
 
 jaw_hinge = mouth_plane_point.copy()
@@ -424,6 +457,12 @@ for eye_name, source_center in source_eye_centers.items():
         rotation_quaternion=basis.to_quaternion(),
     )
 
+head_center_pre = src_to_world(Vector((-0.036, eye_mid.y, 0.026)))
+jaw_hinge_pre = (jaw_hinge - origin) * SCALE
+jaw_tip_pre = jaw_to_world(Vector((-0.040, snout_y_center, mouth_plane_z(-0.040) - 0.001)))
+tongue_base_pre = tongue_base.copy()
+tongue_tip_pre = tongue_tip.copy()
+
 # Bake every object's transform into mesh data, then orient the strike pose
 # toward the Three.js camera (+Z after glTF Y-up conversion).
 bpy.context.view_layer.update()
@@ -436,6 +475,157 @@ final_rotation = Quaternion((0.0, 0.0, 1.0), math.pi / 2).to_matrix().to_4x4()
 for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
     obj.data.transform(final_rotation)
     obj.data.update()
+
+# --- Autonomous spine rig ---
+# Build a chain of bones from the neck base to the tail using the geodesic
+# cross-section parameter, then skin the original Cyprus mesh to it. Head/Jaw/
+# Tongue bones let the source head, cut jaw, and forked tongue move naturally.
+if len(body_geo_values) != len(mesh.vertices) or len(body_arc_values) != len(mesh.vertices):
+    raise SystemExit("Body vertex parameter arrays do not align with the final mesh")
+
+BODY_BONES = 28
+HEAD_BLEND_START = 0.030
+HEAD_BLEND_END = 0.046
+body_geo_values_local = body_geo_values
+body_arc_values_local = body_arc_values
+body_vertex_count = len(mesh.vertices)
+
+body_indices = [
+    i for i in range(body_vertex_count)
+    if body_geo_values_local[i] > HEAD_RADIUS
+]
+if not body_indices:
+    raise SystemExit("No body vertices found for spine rig")
+arc_min = min(body_arc_values_local[i] for i in body_indices)
+arc_max = max(body_arc_values_local[i] for i in body_indices)
+arc_span = max(arc_max - arc_min, 1e-6)
+body_u = [
+    max(0.0, min(1.0, (body_arc_values_local[i] - arc_min) / arc_span))
+    for i in range(body_vertex_count)
+]
+
+bin_counts = [0] * BODY_BONES
+bin_sums = [Vector((0.0, 0.0, 0.0)) for _ in range(BODY_BONES)]
+for i in body_indices:
+    bin_index = min(BODY_BONES - 1, int(body_u[i] * BODY_BONES))
+    bin_counts[bin_index] += 1
+    bin_sums[bin_index] += mesh.vertices[i].co
+centers = []
+last_center = None
+for k in range(BODY_BONES):
+    if bin_counts[k] > 0:
+        center = bin_sums[k] / bin_counts[k]
+        centers.append(center)
+        last_center = center
+    elif last_center is not None:
+        centers.append(last_center.copy())
+    else:
+        centers.append(Vector((0.0, 0.0, 0.0)))
+for k in range(BODY_BONES):
+    if centers[k].length_squared == 0.0:
+        next_center = next((centers[j] for j in range(k + 1, BODY_BONES) if centers[j].length_squared > 0), None)
+        if next_center is not None and last_center is not None:
+            centers[k] = (last_center + next_center) * 0.5
+if any(c.length_squared == 0.0 for c in centers):
+    raise SystemExit("Could not build spine centerline points")
+
+boundaries = [Vector((0.0, 0.0, 0.0)) for _ in range(BODY_BONES + 1)]
+boundaries[0] = centers[0].copy()
+for k in range(1, BODY_BONES):
+    boundaries[k] = (centers[k - 1] + centers[k]) * 0.5
+tail_segment = centers[-1] - centers[-2]
+boundaries[BODY_BONES] = centers[-1] + tail_segment * 0.4
+
+arm_data = bpy.data.armatures.new("SnakeRigData")
+arm_obj = bpy.data.objects.new("SnakeRig", arm_data)
+bpy.context.collection.objects.link(arm_obj)
+bpy.context.view_layer.objects.active = arm_obj
+arm_obj.select_set(True)
+bpy.ops.object.mode_set(mode="EDIT")
+edit_bones = arm_data.edit_bones
+body_edit_bones = []
+for k in range(BODY_BONES):
+    eb = edit_bones.new(f"RigBody_{k:02d}")
+    eb.head = boundaries[k]
+    eb.tail = boundaries[k + 1]
+    body_edit_bones.append(eb)
+root_bone_index = BODY_BONES // 2
+for k in range(BODY_BONES):
+    if k == root_bone_index:
+        continue
+    if k < root_bone_index:
+        body_edit_bones[k].parent = body_edit_bones[k + 1]
+    else:
+        body_edit_bones[k].parent = body_edit_bones[k - 1]
+
+head_edit_bone = edit_bones.new("RigHead")
+head_edit_bone.head = boundaries[0]
+head_edit_bone.tail = final_rotation @ head_center_pre
+head_edit_bone.parent = body_edit_bones[0]
+
+jaw_edit_bone = edit_bones.new("RigJaw")
+jaw_edit_bone.head = final_rotation @ jaw_hinge_pre
+jaw_edit_bone.tail = final_rotation @ jaw_tip_pre
+jaw_edit_bone.parent = head_edit_bone
+
+tongue_edit_bone = edit_bones.new("RigTongue")
+tongue_edit_bone.head = final_rotation @ tongue_base_pre
+tongue_edit_bone.tail = final_rotation @ tongue_tip_pre
+tongue_edit_bone.parent = jaw_edit_bone
+bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def add_armature_modifier(obj):
+    obj.parent = arm_obj
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    modifier = obj.modifiers.new("SnakeSkin", "ARMATURE")
+    modifier.object = arm_obj
+
+
+head_group = body.vertex_groups.new(name="RigHead")
+body_groups = [body.vertex_groups.new(name=f"RigBody_{k:02d}") for k in range(BODY_BONES)]
+add_armature_modifier(body)
+for i in range(body_vertex_count):
+    geo = body_geo_values_local[i]
+    t = max(0.0, min(1.0, (geo - HEAD_BLEND_START) / (HEAD_BLEND_END - HEAD_BLEND_START)))
+    smooth = t * t * (3.0 - 2.0 * t)
+    body_weight = smooth
+    head_weight = 1.0 - smooth
+    if head_weight > 1e-5:
+        head_group.add([i], head_weight, "REPLACE")
+    if body_weight <= 1e-5:
+        continue
+    t_bone = body_u[i] * BODY_BONES - 0.5
+    if t_bone <= 0.0:
+        body_groups[0].add([i], body_weight, "REPLACE")
+    elif t_bone >= BODY_BONES - 1:
+        body_groups[BODY_BONES - 1].add([i], body_weight, "REPLACE")
+    else:
+        bone_index = int(t_bone)
+        frac = t_bone - bone_index
+        if body_weight * (1.0 - frac) > 1e-5:
+            body_groups[bone_index].add([i], body_weight * (1.0 - frac), "REPLACE")
+        if body_weight * frac > 1e-5:
+            body_groups[bone_index + 1].add([i], body_weight * frac, "REPLACE")
+
+
+def skin_to_bone(obj, bone_name):
+    group = obj.vertex_groups.new(name=bone_name)
+    group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    add_armature_modifier(obj)
+
+
+for obj in list(bpy.context.scene.objects):
+    if obj.type != "MESH" or obj is body:
+        continue
+    if obj.name == "LowerJaw":
+        skin_to_bone(obj, "RigJaw")
+    elif obj.name == "Tongue":
+        skin_to_bone(obj, "RigTongue")
+    else:
+        skin_to_bone(obj, "RigHead")
+
+bpy.context.view_layer.update()
 
 result = bpy.ops.export_scene.gltf(
     filepath=TEMP_OUTPUT,

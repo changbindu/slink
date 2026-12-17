@@ -23,10 +23,12 @@ try {
     bounds: window.__slinkStaticBounds,
     focus: window.__slinkStaticFocus,
     bokehFocus: window.__slinkBokehFocusDistance,
+    rigReady: window.__slinkRigReady,
+    headWorld: window.__slinkHeadWorld,
     screenBounds: window.__slinkStaticScreenBounds,
     canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
   }));
-  if (!desktop.title.includes('STATIC STUDY')) throw new Error('HUD does not identify static rattlesnake study');
+  if (!desktop.title.includes('AUTONOMOUS')) throw new Error('HUD does not identify autonomous rattlesnake study');
   if (!desktop.bounds || !['x', 'y', 'z'].every((key) => Number.isFinite(desktop.bounds[key]) && desktop.bounds[key] > 0)) {
     throw new Error('static model bounds were not reported or are invalid');
   }
@@ -36,6 +38,20 @@ try {
   }
   if (!Number.isFinite(desktop.bokehFocus) || desktop.bokehFocus <= 0) {
     throw new Error('bokeh depth focus is not a valid camera-space distance');
+  }
+  if (desktop.rigReady !== true || !desktop.headWorld) {
+    throw new Error('autonomous snake rig is not ready');
+  }
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  const laterHead = await page.evaluate(() => window.__slinkHeadWorld);
+  if (!laterHead) throw new Error('snake head world position was not reported');
+  const headDelta = Math.hypot(
+    laterHead.x - desktop.headWorld.x,
+    laterHead.y - desktop.headWorld.y,
+    laterHead.z - desktop.headWorld.z,
+  );
+  if (!Number.isFinite(headDelta) || headDelta < 0.008) {
+    throw new Error('autonomous snake animation did not move the head: ' + headDelta);
   }
   const desktopBounds = desktop.screenBounds;
   if (!desktopBounds ||
@@ -74,6 +90,7 @@ try {
 
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('static model: ready', JSON.stringify(desktop.bounds));
+  console.log('autonomous rig: ready, head moved', headDelta.toFixed(4));
   console.log('viewports: 1280x720 and 390x844');
   console.log('errors: none');
   await page.close();

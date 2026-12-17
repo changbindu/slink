@@ -25,7 +25,9 @@ function main(): void {
   );
 
   const loop = new RenderLoop();
-  loop.onFrame((dt) => {
+  loop.onFrame((dt, now) => {
+    snake.update(now);
+    camera.focusPoint.copy(snake.focusPoint);
     post.update(dt, camera);
     window.__slinkBokehFocusDistance = camera.focusDistance;
     post.render();

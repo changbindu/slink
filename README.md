@@ -1,8 +1,8 @@
-# slink — Rattlesnake / Static Study
+# slink — Rattlesnake / Autonomous Study
 
-A static 3D strike-pose study built with Three.js and Blender. The coiled body, original head, scale textures, and cut lower jaw all come from the user-supplied Cyprus Racer model; the same source head is raised and opened along the mouth line, with procedural fangs, tongue, dark red eyes, and mouth cavity completing the pose.
+An autonomous 3D snake study built with Three.js and Blender. The coiled body, original head, scale textures, and cut lower jaw all come from the user-supplied Cyprus Racer model; the same source head is raised and opened along the mouth line, with procedural fangs, tongue, dark red eyes, and mouth cavity completing the pose.
 
-> The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth/tail details are procedural modifications. This is not a scanned photoreal render. The motion and behavior systems remain in source but are intentionally not mounted in this static-first version.
+> The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth details are procedural modifications. This is not a scanned photoreal render. The snake moves autonomously using a procedural skeletal rig; no mouse tracking or user interaction is mounted.
 
 ## Run
 
@@ -14,7 +14,7 @@ npm run build               # type-check + production build
 npm run preview             # serve dist/
 ```
 
-The static view does not react to mouse movement. The asset is loaded locally from the built application; there are no runtime model downloads.
+The view does not react to mouse movement. It runs an autonomous idle animation: gentle body undulation, breathing-like curvature, slow head observation sway, subtle jaw motion, and periodic tongue flicks driven by sinusoidal waves plus smooth noise. The asset is loaded locally from the built application; there are no runtime model downloads.
 
 ## Blender asset pipeline
 
@@ -26,11 +26,11 @@ Requires Blender 5.x. Local source assets:
 Regenerate and validate with:
 
 ```bash
-blender --background --python scripts/prepare_cyprus_snake.py -- src/assets/models/staticRattlesnake.glb
-blender --background --python scripts/validate_static_snake.py -- src/assets/models/staticRattlesnake.glb
+blender --background --python-exit-code 1 --python scripts/prepare_cyprus_snake.py -- src/assets/models/staticRattlesnake.glb
+blender --background --python-exit-code 1 --python scripts/validate_static_snake.py -- src/assets/models/staticRattlesnake.glb
 ```
 
-The preparation script preserves the Cyprus Racer mesh/UVs/embedded texture maps, raises the original head and neck along geodesic distances, cuts the original head along the mouth line to open its lower jaw, and adds only the missing mouth details. No self-drawn head or neck is used. The validator checks the source vertex/UV/material data, the cut jaw's source material, the required parts, and finite geometry.
+The preparation script preserves the Cyprus Racer mesh/UVs/embedded texture maps, raises the original head and neck along geodesic distances, cuts the original head along the mouth line to open its lower jaw, and adds only the missing mouth details. It also builds a 31-bone spine/jaw/tongue armature weighted to the source geometry so the browser can drive procedural motion without baked animation clips. No self-drawn head or neck is used. The validator checks the source vertex/UV/material data, the cut jaw's source material, the required parts, finite geometry, and the exported skeleton/skinning.
 
 The initial procedural draft is preserved in Git history at commit `8b50269`. Its legacy generator, `scripts/make_static_snake.py`, now requires an explicit output filename so it cannot overwrite the active Cyprus-based asset by accident. The old self-drawn head donor was removed from the active pipeline.
 
@@ -38,7 +38,7 @@ The initial procedural draft is preserved in Git history at commit `8b50269`. It
 
 The body and scale base is **“Model 60A - Cyprus Racer Snake” by DigitalLife3D**, from [Sketchfab](https://sketchfab.com/3d-models/model-60a-cyprus-racer-snake-35b264837a694377b009c6e2d500e7af), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
-Changes made here: the source mesh's body and head are used as the base; the head/neck is raised along geodesic distances, the source lower jaw is cut open around its hinge, and a mouth cavity, fangs, red forked tongue, and dark red eyes were added for the static strike pose. No endorsement by the original creator is implied.
+Changes made here: the source mesh's body and head are used as the base; the head/neck is raised along geodesic distances, the source lower jaw is cut open around its hinge, a mouth cavity, fangs, red forked tongue, and dark red eyes were added, and the source geometry was skinned to a procedural skeleton for autonomous motion. No endorsement by the original creator is implied.
 
 **CC BY-NC permits non-commercial use only.** Obtain separate permission from DigitalLife3D before commercial use or distribution.
 
@@ -53,7 +53,7 @@ npx vite preview --port 4173
 node scripts/smoke.mjs
 ```
 
-The smoke check waits for the local GLB to load, checks the static HUD, framing bounds, raised pose and depth focus, finite projected bounds at desktop (`1280×720`) and mobile (`390×844`) sizes, captures `smoke.png` / `smoke-mobile.png`, verifies that a failed GLB request shows a visible error without setting readiness, and fails on browser errors. The page footer also carries the visible model attribution and license link.
+The smoke check waits for the local GLB and skeleton to load, verifies the HUD, framing bounds, raised pose and depth focus, checks that the head actually moves over time without pointer input, validates finite projected bounds at desktop (`1280×720`) and mobile (`390×844`) sizes, captures `smoke.png` / `smoke-mobile.png`, verifies that a failed GLB request shows a visible error without setting readiness, and fails on browser errors. The page footer also carries the visible model attribution and license link.
 
 ## Structure
 
@@ -61,7 +61,7 @@ The smoke check waits for the local GLB to load, checks the static HUD, framing 
 src/
 ├── assets/models/cyprusRacerSource.glb  # supplied coiled body, head, and scales
 ├── assets/models/staticRattlesnake.glb  # derived Blender hero asset
-├── snake/StaticSnake.ts                 # GLB loading, ground centering, camera fit
+├── snake/StaticSnake.ts                 # GLB loading, ground centering, camera fit, autonomous rig animation
 ├── core/SceneManager.ts                 # renderer, studio environment and ground
 ├── rendering/                           # lights, camera focus, bloom and bokeh
 ├── main.ts                              # static-only presentation entry point

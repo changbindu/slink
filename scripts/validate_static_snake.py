@@ -72,6 +72,26 @@ missing = REQUIRED_OBJECTS - objects.keys()
 if missing:
     fail("missing named mesh objects: " + ", ".join(sorted(missing)))
 
+armatures = [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
+if not armatures:
+    fail("final GLB has no skeletal armature for autonomous animation")
+bone_names = {bone.name for bone in armatures[0].data.bones}
+body_bone_names = [name for name in bone_names if name.startswith("RigBody_")]
+if len(body_bone_names) < 20:
+    fail(f"spine rig has too few bones: {len(body_bone_names)}")
+for bone_name in ("RigHead", "RigJaw", "RigTongue"):
+    if bone_name not in bone_names:
+        fail(f"spine rig is missing {bone_name}")
+if len(objects["SnakeBody"].vertex_groups) < 20:
+    fail("SnakeBody has too few skin weights/vertex groups")
+if not any(modifier.type == "ARMATURE" for modifier in objects["SnakeBody"].modifiers):
+    fail("SnakeBody is not bound to the armature")
+if not any(
+    group.name == "RigJaw"
+    for group in objects["LowerJaw"].vertex_groups
+):
+    fail("LowerJaw is not bound to the jaw rig bone")
+
 forbidden = FORBIDDEN_OBJECTS & objects.keys()
 if forbidden:
     fail("old self-drawn snake head/neck objects are still present: " + ", ".join(sorted(forbidden)))
