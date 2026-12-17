@@ -6,9 +6,48 @@ An autonomous 3D snake study built with Three.js and Blender. The coiled body, o
 
 ![slink — AI-built snake pet preview](docs/preview.png)
 
-*Current work-in-progress preview: Cyprus Racer–based snake with autonomous skeletal motion.*
+*Current work-in-progress preview: Cyprus Racer–based snake with autonomous motion.*
 
-> The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth details are procedural modifications. This is not a scanned photoreal render. The snake moves autonomously using a procedural skeletal rig; no mouse tracking or user interaction is mounted.
+## TODO / Status
+
+### Done
+
+- ✅ Vite + TypeScript + Three.js project scaffold and build pipeline.
+- ✅ Imported and preserved the supplied Cyprus Racer GLB source with embedded scale maps.
+- ✅ Raised the original head/neck, cut open the source lower jaw, and kept the source scale texture/material on the head and jaw.
+- ✅ Added procedural mouth cavity, fangs, forked tongue, dark red slit eyes, and mouth behavior.
+- ✅ Removed the extra procedural tail rattle and kept the original tail silhouette.
+- ✅ Blender generation/validation scripts, armature/skinning validation, and atomic GLB export.
+- ✅ Dark macro Three.js staging: lighting, environment reflections, bloom, depth of field, camera framing, responsive desktop/mobile layout.
+- ✅ Autonomous crawl / raise / coil phase logic and header attribution/license link.
+- ✅ Headless Chrome smoke test covering loading, responsive framing, autonomous motion, and GLB failure handling.
+- ✅ README WIP status, base-model attribution, regeneration commands, and preview screenshot.
+
+### Known issues / rework in progress
+
+- ⬜ **Current body deformation is not acceptable**: the coiled Cyprus scan is driven through linear blend skinning along a moving path, which causes visible twisting/stretching when the body uncoils.
+- ⬜ Replace the skinned static body with a **continuous procedural tube body** driven by a centerline (route 1): uniform topology, smooth normals, twist-free parallel-transport frames, no skinning collapse.
+- ⬜ Build matching procedural scale materials for the new body (albedo + normal + roughness, dark wet scale highlights matching the source head).
+- ⬜ Reconnect the source head/jaw/tongue to the new neck seamlessly and rework head/neck raise + coil transitions on the new body.
+- ⬜ Centerline locomotion needs true head-path following with arc-length delays, smooth inertia, ground contact, and stable coiling for crawl / raise / coil / resume.
+- ⬜ Update camera framing and DOF tracking for the new continuous body.
+- ⬜ Update validator/smoke checks after the body/head asset split.
+
+### Not done yet
+
+- ⬜ Mouse interaction: pointer-to-world target, tracking, alert, windup, strike, recoil, retreat, recover states.
+- ⬜ Re-enable/adapt XPBD behavior FSM and configurable interaction parameters for the new centerline body.
+- ⬜ Optional debug parameter panel and on-screen state/phase indicator.
+- ⬜ Performance pass: LOD/quality degradation, texture memory, frame budget on lower-end GPUs.
+
+### Needs optimization
+
+- ⬜ GLB payload is ~9 MB; split/compress head textures and body textures where practical.
+- ⬜ Reduce runtime allocations in the rig/centerline update path.
+- ⬜ Tune lighting/exposure so the dark body reads clearly against the background.
+- ⬜ Broaden smoke coverage across additional viewport sizes/DPRs and longer animation phases.
+
+> The supplied model provides the body, head silhouette, and scale materials. The raised neck, split/open jaw, eye recoloring, and missing mouth details are procedural modifications. This is not a scanned photoreal render. The snake runs an autonomous crawl → raise/observe → coil → crawl cycle using a procedural skeletal rig; no mouse tracking or user interaction is mounted.
 
 ## Run
 
@@ -20,7 +59,14 @@ npm run build               # type-check + production build
 npm run preview             # serve dist/
 ```
 
-The view does not react to mouse movement yet. It runs an autonomous idle animation: gentle body undulation, breathing-like curvature, slow head observation sway, subtle jaw motion, and periodic tongue flicks driven by sinusoidal waves plus smooth noise. The asset is loaded locally from the built application; there are no runtime model downloads. Interactive mouse behaviors and the XPBD behavior system are planned follow-up work and are not mounted in this version.
+The view does not react to mouse movement yet. It runs an autonomous cycle driven by sinusoidal waves plus smooth noise:
+
+1. **Crawl** — the head advances along a wavy closed ground path; every spine joint follows the same path at its rest arc-length delay behind the head, so the body trails and undulates naturally instead of moving as a rigid coil.
+2. **Raise / observe** — motion eases to a stop, the front spine lifts using the rest neck elevation profile and the head scans with periodic tongue flicks.
+3. **Coil** — the body morphs onto a tighter, multi-lobed coil path while the head watches.
+4. **Crawl** — the coil relaxes back onto the crawl path and locomotion resumes smoothly.
+
+The asset is loaded locally from the built application; there are no runtime model downloads. Interactive mouse behaviors and the XPBD behavior system are planned follow-up work and are not mounted in this version.
 
 ## Blender asset pipeline
 
