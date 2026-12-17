@@ -30,7 +30,7 @@ try {
     throw new Error('static model bounds were not reported or are invalid');
   }
   if (desktop.bounds.y < 2.7) throw new Error('striking neck is not raised enough: ' + desktop.bounds.y);
-  if (!desktop.focus || desktop.focus.y < desktop.bounds.y * 0.45) {
+  if (!desktop.focus || desktop.focus.y < desktop.bounds.y * 0.65) {
     throw new Error('depth-of-field focus is not on the raised head: ' + JSON.stringify(desktop.focus));
   }
   if (!Number.isFinite(desktop.bokehFocus) || desktop.bokehFocus <= 0) {

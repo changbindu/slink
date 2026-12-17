@@ -17,6 +17,7 @@ declare global {
  */
 export class StaticSnake {
   readonly focusPoint = new THREE.Vector3();
+  private readonly framingCenter = new THREE.Vector3();
   readonly root = new THREE.Group();
   readonly bounds = new THREE.Box3();
 
@@ -115,7 +116,7 @@ export class StaticSnake {
     if (this.root.children.length === 0) return;
     this.measure();
     const size = this.bounds.getSize(new THREE.Vector3());
-    const center = this.bounds.getCenter(this.focusPoint);
+    const center = this.bounds.getCenter(this.framingCenter);
     const elevation = THREE.MathUtils.degToRad(20);
     const yaw = THREE.MathUtils.degToRad(38);
     const verticalProjected =
