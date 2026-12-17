@@ -45,10 +45,22 @@
         margin-top: 10px;
         color: #ffd27a;
       }
+      #vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(0, 0, 0, 0) 52%,
+          rgba(0, 0, 0, 0.28) 78%,
+          rgba(0, 0, 0, 0.55) 100%
+        );
+      }
     </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="vignette"></div>
     <div id="hud">
       <div class="title">24 NEST</div>
       <div class="sub">CODEVEMBER 2026 蛇 · @THEO_T</div>

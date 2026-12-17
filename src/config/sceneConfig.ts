@@ -8,7 +8,7 @@ export const sceneConfig = {
 
   /** Camera field of view (macro photography feel => narrow). */
   fov: 34,
-  cameraPosition: [0.0, 3.8, 7.5] as [number, number, number],
+  cameraPosition: [0.0, 4.4, 9.2] as [number, number, number],
 
   /** Depth of field. */
   focusDistance: 6.0,
@@ -21,7 +21,7 @@ export const sceneConfig = {
   bloomThreshold: 0.82,
 
   /** Free-roam arena radius, in world units. */
-  arenaRadius: 7.5,
+  arenaRadius: 6.2,
 
   /** Ground plane Y. */
   groundY: 0.0,

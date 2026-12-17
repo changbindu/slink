@@ -29,4 +29,12 @@ console.log('errors:', errors.length ? errors.join('\n') : 'none');
 
 await new Promise((r) => setTimeout(r, 2000));
 await page.screenshot({ path: 'smoke.png' });
+
+// Lure the head to face the camera for a front portrait shot.
+for (let i = 0; i < 25; i++) {
+  await page.mouse.move(640 + Math.sin(i * 0.3) * 40, 520 + Math.cos(i * 0.4) * 20);
+  await new Promise((r) => setTimeout(r, 50));
+}
+await new Promise((r) => setTimeout(r, 2500));
+await page.screenshot({ path: 'smoke-face.png' });
 await browser.close();

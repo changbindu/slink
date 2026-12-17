@@ -34,14 +34,14 @@ head = make_metaball("Head", (0, 0, 0), [
     (0.38, -0.22, 0.12, 0.30),   # mid skull side R
     (-0.33, -0.42, 0.34, 0.24),  # supraocular brow L
     (0.33, -0.42, 0.34, 0.24),   # supraocular brow R
-    (0, -0.55, 0.16, 0.40),      # snout mid
-    (0, -0.90, 0.16, 0.24),      # snout
-    (0, -1.08, 0.17, 0.12),      # snout tip
+    (0, -0.55, 0.16, 0.42),      # snout mid
+    (0, -0.88, 0.15, 0.27),      # snout
+    (0, -1.06, 0.16, 0.14),      # snout tip
     (0, -0.35, 0.36, 0.30),      # forehead plateau
     (-0.38, -0.55, -0.02, 0.24), # upper labial L
     (0.38, -0.55, -0.02, 0.24),  # upper labial R
-    (-0.34, -0.52, 0.26, -0.16), # eye socket indent L (negative)
-    (0.34, -0.52, 0.26, -0.16),  # eye socket indent R (negative)
+    (-0.30, -0.52, 0.26, -0.12), # eye socket indent L (negative)
+    (0.30, -0.52, 0.26, -0.12),  # eye socket indent R (negative)
     (-0.16, -0.68, 0.10, -0.08), # heat pit L (negative)
     (0.16, -0.68, 0.10, -0.08),  # heat pit R (negative)
 ])
@@ -58,8 +58,8 @@ jaw = make_metaball("Jaw", (0, 0.15, 0.0), [
 # --- Eyes: separate spheres with their own origins (for aiming); slit-like ---
 for side, name in ((-1, "EyeL"), (1, "EyeR")):
     bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=28, ring_count=18, radius=0.22,
-        location=(side * 0.34, -0.52, 0.26),
+        segments=28, ring_count=18, radius=0.23,
+        location=(side * 0.34, -0.55, 0.31),
     )
     eye = bpy.context.active_object
     eye.name = name
@@ -114,7 +114,7 @@ for name in ("Head", "Jaw"):
     baked = bpy.data.meshes.new_from_object(ev)
     ev.to_mesh_clear()
     baked.name = name + "Mesh"
-    laplacian_smooth(baked, iterations=14, factor=0.65)
+    laplacian_smooth(baked, iterations=16, factor=0.55)
     # Spherical UV projection so the scale texture maps onto the head.
     bake_uv(baked)
     for p in baked.polygons:

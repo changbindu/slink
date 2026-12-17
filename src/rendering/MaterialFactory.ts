@@ -97,7 +97,7 @@ function makeHeadTexture(): THREE.CanvasTexture {
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#1b1815';
   g.fillRect(0, 0, size, size);
-  paintScales(g, size, { goldChance: 0.22, dark: '#2e2921', light: '#5c5344', gold: '#d3ab55' });
+  paintScales(g, size, { goldChance: 0.16, dark: '#2a241c', light: '#554b3a', gold: '#d8b258' });
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -141,12 +141,12 @@ export class MaterialFactory {
     this.headMaterial = new THREE.MeshPhysicalMaterial({
       map: this.headTex,
       color: 0xffffff,
-      roughness: 0.36,
+      roughness: 0.42,
       metalness: 0.05,
-      clearcoat: 0.75,
-      clearcoatRoughness: 0.2,
-      envMapIntensity: 0.55,
-      specularIntensity: 0.8,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.5,
+      specularIntensity: 0.75,
     });
 
     this.jawMaterial = new THREE.MeshPhysicalMaterial({
@@ -162,7 +162,7 @@ export class MaterialFactory {
     this.eyeMaterial = new THREE.MeshPhysicalMaterial({
       color: 0x2a1503,
       emissive: 0xff9a1e,
-      emissiveIntensity: 3.2,
+      emissiveIntensity: 1.8,
       roughness: 0.15,
       metalness: 0,
       clearcoat: 1.0,

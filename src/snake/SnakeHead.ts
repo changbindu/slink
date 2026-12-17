@@ -97,8 +97,9 @@ export class SnakeHead {
         }
       });
 
-      // Snake head modeled at ~2 units length; bring it to scene scale.
-      root.scale.setScalar(0.72);
+      // Snake head modeled at ~2 units length; widen past the neck (V-shape).
+      root.scale.setScalar(0.85);
+      root.position.z = -0.14; // skull rear wraps over the neck fold
 
       // Swap visuals: keep only the tongue from the procedural rig.
       for (const child of [...this.group.children]) {
@@ -115,14 +116,14 @@ export class SnakeHead {
       if (eyeR) this.eyeR = eyeR as unknown as THREE.Group;
 
       // Vertical slit pupils + small glints (local +Z = forward).
-      const glintGeo = new THREE.SphereGeometry(0.05, 10, 8);
-      const pupilGeo = new THREE.CircleGeometry(0.16, 20);
+      const glintGeo = new THREE.SphereGeometry(0.03, 10, 8);
+      const pupilGeo = new THREE.CircleGeometry(0.17, 20);
       for (const eye of [this.eyeL, this.eyeR]) {
         const pupil = new THREE.Mesh(pupilGeo, this.mats.pupilMaterial);
-        pupil.scale.set(0.32, 1.15, 1);
-        pupil.position.set(0, 0, 0.19);
+        pupil.scale.set(0.36, 1.2, 1);
+        pupil.position.set(0, 0, 0.2);
         const glint = new THREE.Mesh(glintGeo, this.mats.glintMaterial);
-        glint.position.set(0.07, 0.09, 0.2);
+        glint.position.set(0.08, 0.1, 0.21);
         eye.add(pupil, glint);
       }
 

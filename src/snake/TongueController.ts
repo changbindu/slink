@@ -11,20 +11,20 @@ export class TongueController {
   private seed = Math.random() * 10;
 
   constructor(material: THREE.Material) {
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.42, 8), material);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.5, 8), material);
     stem.rotation.x = Math.PI / 2;
-    stem.position.z = 0.21;
+    stem.position.z = 0.25;
     this.group.add(stem);
 
-    const forkGeo = new THREE.CylinderGeometry(0.016, 0.024, 0.24, 6);
+    const forkGeo = new THREE.CylinderGeometry(0.02, 0.028, 0.28, 6);
     const forkL = new THREE.Mesh(forkGeo, material);
     forkL.rotation.x = Math.PI / 2;
     forkL.rotation.z = 0.28;
-    forkL.position.set(-0.05, 0, 0.52);
+    forkL.position.set(-0.06, 0, 0.6);
     const forkR = new THREE.Mesh(forkGeo, material);
     forkR.rotation.x = Math.PI / 2;
     forkR.rotation.z = -0.28;
-    forkR.position.set(0.05, 0, 0.52);
+    forkR.position.set(0.06, 0, 0.6);
     this.group.add(forkL, forkR);
 
     // Name the forks so we can animate their spread.
