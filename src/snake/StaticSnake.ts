@@ -21,6 +21,7 @@ export class StaticSnake {
   private readonly framingCenter = new THREE.Vector3();
   readonly root = new THREE.Group();
   readonly bounds = new THREE.Box3();
+  private samplePoints: THREE.Vector3[] = [];
 
   private readonly camera: THREE.PerspectiveCamera;
   private readonly fallbackMaterial = new THREE.MeshPhysicalMaterial({
@@ -99,6 +100,7 @@ export class StaticSnake {
     this.root.position.y -= this.bounds.min.y;
     this.root.position.z -= center.z;
     this.measure();
+    this.collectSamplePoints();
     const head = this.root.getObjectByName('SnakeHead');
     if (head) {
       new THREE.Box3().setFromObject(head).getCenter(this.focusPoint);
@@ -119,57 +121,103 @@ export class StaticSnake {
     this.measure();
     const size = this.bounds.getSize(new THREE.Vector3());
     const center = this.bounds.getCenter(this.framingCenter);
-    center.y -= size.y * 0.3;
-    const elevation = THREE.MathUtils.degToRad(20);
-    const yaw = THREE.MathUtils.degToRad(38);
-    const verticalProjected =
-      size.x * Math.sin(yaw) * Math.sin(elevation) +
-      size.y * Math.cos(elevation) +
-      size.z * Math.cos(yaw) * Math.sin(elevation);
-    const verticalFov = THREE.MathUtils.degToRad(this.camera.fov);
-    const aspect = Math.max(this.camera.aspect, 0.1);
-    const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * aspect);
-    const horizontalProjected = size.x * Math.cos(yaw) + size.z * Math.sin(yaw);
-    const fitWidth = horizontalProjected / (2 * Math.tan(horizontalFov / 2));
-    const fitHeight = verticalProjected / (2 * Math.tan(verticalFov / 2));
-    const distance = Math.max(fitWidth, fitHeight) * 1.2;
-
-    this.camera.position.set(
-      center.x + Math.sin(yaw) * Math.cos(elevation) * distance,
-      center.y + Math.sin(elevation) * distance,
-      center.z + Math.cos(yaw) * Math.cos(elevation) * distance,
+    const elevation = THREE.MathUtils.degToRad(16);
+    const yaw = THREE.MathUtils.degToRad(30);
+    const viewDir = new THREE.Vector3(
+      Math.sin(yaw) * Math.cos(elevation),
+      Math.sin(elevation),
+      Math.cos(yaw) * Math.cos(elevation),
     );
-    this.camera.near = Math.max(0.03, distance / 300);
-    this.camera.far = distance * 5 + size.length();
-    this.camera.lookAt(center);
-    this.camera.updateProjectionMatrix();
-    this.camera.updateMatrixWorld(true);
-    this.updateScreenBounds();
+    const lookTarget = center.clone();
+    let distance = Math.max(1, size.length() * 1.3);
+    const viewWidth = window.innerWidth || 1;
+    const viewHeight = window.innerHeight || 1;
+    const desiredWidth = viewWidth * 0.9;
+    const desiredHeight = viewHeight * 0.9;
+
+    for (let iteration = 0; iteration < 6; iteration++) {
+      this.placeCamera(lookTarget, viewDir, distance, size.length());
+      const projected = this.projectBounds();
+      const spanX = Math.max(projected.right - projected.left, 1);
+      const spanY = Math.max(projected.bottom - projected.top, 1);
+      const scale = Math.max(spanX / desiredWidth, spanY / desiredHeight);
+      distance = Math.max(0.05, distance * scale);
+
+      const centerX = (projected.left + projected.right) * 0.5;
+      const centerY = (projected.top + projected.bottom) * 0.5;
+      const worldPerPixel =
+        (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) * 0.5)) / viewHeight;
+      const camRight = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+      const camUp = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+      lookTarget.addScaledVector(camRight, (centerX - viewWidth * 0.5) * worldPerPixel);
+      lookTarget.addScaledVector(camUp, -(centerY - viewHeight * 0.5) * worldPerPixel);
+    }
+
+    this.placeCamera(lookTarget, viewDir, distance, size.length());
+    window.__slinkStaticScreenBounds = this.projectBounds();
   }
 
-  private updateScreenBounds(): void {
-    const min = this.bounds.min;
-    const max = this.bounds.max;
+  private placeCamera(
+    lookTarget: THREE.Vector3,
+    viewDir: THREE.Vector3,
+    distance: number,
+    sceneSize: number,
+  ): void {
+    this.camera.position.copy(lookTarget).addScaledVector(viewDir, distance);
+    this.camera.near = Math.max(0.02, distance / 300);
+    this.camera.far = distance * 5 + sceneSize * 2;
+    this.camera.lookAt(lookTarget);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+  }
+
+  private collectSamplePoints(): void {
+    this.samplePoints.length = 0;
+    this.root.updateWorldMatrix(true, true);
+    const world = new THREE.Vector3();
+    this.root.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+      const positions = mesh.geometry.attributes.position;
+      const stride = Math.max(1, Math.floor(positions.count / 2500));
+      for (let i = 0; i < positions.count; i += stride) {
+        world.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+        this.samplePoints.push(world.clone());
+      }
+    });
+  }
+
+  private projectBounds(): { left: number; top: number; right: number; bottom: number } {
     const point = new THREE.Vector3();
     let left = Infinity;
     let top = Infinity;
     let right = -Infinity;
     let bottom = -Infinity;
 
-    for (const x of [min.x, max.x]) {
-      for (const y of [min.y, max.y]) {
-        for (const z of [min.z, max.z]) {
-          point.set(x, y, z).project(this.camera);
-          const sx = (point.x + 1) * 0.5 * window.innerWidth;
-          const sy = (1 - point.y) * 0.5 * window.innerHeight;
-          left = Math.min(left, sx);
-          top = Math.min(top, sy);
-          right = Math.max(right, sx);
-          bottom = Math.max(bottom, sy);
+    const include = (source: THREE.Vector3) => {
+      point.copy(source).project(this.camera);
+      const sx = (point.x + 1) * 0.5 * window.innerWidth;
+      const sy = (1 - point.y) * 0.5 * window.innerHeight;
+      left = Math.min(left, sx);
+      top = Math.min(top, sy);
+      right = Math.max(right, sx);
+      bottom = Math.max(bottom, sy);
+    };
+
+    if (this.samplePoints.length > 0) {
+      for (const sample of this.samplePoints) include(sample);
+    } else {
+      const min = this.bounds.min;
+      const max = this.bounds.max;
+      for (const x of [min.x, max.x]) {
+        for (const y of [min.y, max.y]) {
+          for (const z of [min.z, max.z]) {
+            include(point.set(x, y, z));
+          }
         }
       }
     }
 
-    window.__slinkStaticScreenBounds = { left, top, right, bottom };
+    return { left, top, right, bottom };
   }
 }

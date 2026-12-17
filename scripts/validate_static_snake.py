@@ -17,6 +17,8 @@ REQUIRED_OBJECTS = {
     "Rattle",
 }
 
+FORBIDDEN_OBJECTS = {"SnakeHead", "SnakeNeck"}
+
 
 def fail(message):
     print("VALIDATION FAILED:", message)
@@ -71,17 +73,36 @@ missing = REQUIRED_OBJECTS - objects.keys()
 if missing:
     fail("missing named mesh objects: " + ", ".join(sorted(missing)))
 
-if len(objects["SnakeBody"].data.vertices) < 90_000:
-    fail("final SnakeBody does not preserve the high-detail Cyprus mesh")
+forbidden = FORBIDDEN_OBJECTS & objects.keys()
+if forbidden:
+    fail("old self-drawn snake head/neck objects are still present: " + ", ".join(sorted(forbidden)))
 
-final_has_texture = any(
-    node.type == "TEX_IMAGE" and node.image
-    for material in objects["SnakeBody"].data.materials
-    if material and material.use_nodes
-    for node in material.node_tree.nodes
+source_like_vertices = (
+    len(objects["SnakeBody"].data.vertices) + len(objects["LowerJaw"].data.vertices)
 )
-if not final_has_texture:
-    fail("final SnakeBody lost the Cyprus embedded texture maps")
+if source_like_vertices < 75_000:
+    fail(
+        "final body+jaw does not preserve the high-detail Cyprus mesh "
+        f"({source_like_vertices} vertices)"
+    )
+if len(objects["LowerJaw"].data.vertices) < 2_000:
+    fail("final LowerJaw is not the cut source jaw")
+
+for part_name in ("SnakeBody", "LowerJaw"):
+    part = objects[part_name]
+    part_has_texture = any(
+        node.type == "TEX_IMAGE" and node.image
+        for material in part.data.materials
+        if material and material.use_nodes
+        for node in material.node_tree.nodes
+    )
+    if not part_has_texture:
+        fail(f"final {part_name} lost the Cyprus embedded texture maps")
+    if not any(
+        material and material.name.startswith("snake_uv2_bake")
+        for material in part.data.materials
+    ):
+        fail(f"final {part_name} does not use the Cyprus source material")
 
 for name in sorted(REQUIRED_OBJECTS):
     obj = objects[name]

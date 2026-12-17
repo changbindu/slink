@@ -47,6 +47,22 @@
         margin-top: 10px;
         color: #ffd27a;
       }
+      #credit {
+        position: fixed;
+        left: 18px;
+        bottom: 12px;
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        font-size: 9px;
+        letter-spacing: 0.04em;
+        color: rgba(255, 245, 230, 0.46);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        pointer-events: auto;
+      }
+      #credit a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
       #vignette {
         position: fixed;
         inset: 0;
@@ -68,6 +84,11 @@
       <div class="sub">RATTLESNAKE / STATIC STUDY</div>
       <div class="state" id="state-label">POSE I · STRIKE</div>
       <div class="sub" id="load-error" role="status" aria-live="polite"></div>
+    </div>
+    <div id="credit">
+      Base model:
+      <a href="https://sketchfab.com/3d-models/model-60a-cyprus-racer-snake-35b264837a694377b009c6e2d500e7af" target="_blank" rel="noopener noreferrer">“Model 60A - Cyprus Racer Snake”</a>
+      by DigitalLife3D · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> · modified
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

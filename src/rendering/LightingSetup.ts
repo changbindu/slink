@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { sceneConfig } from '../config/sceneConfig';
 
 /**
- * Studio macro lighting: big soft key, warm fill, cold rim — highlighting
- * the body curvature and the glazed plastic specular.
+ * Dark macro studio lighting: warm key, restrained fill, cool rim —
+ * revealing the source scale relief and wet highlights.
  */
 export class LightingSetup {
   readonly keyLight: THREE.DirectionalLight;
