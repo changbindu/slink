@@ -14,27 +14,46 @@ page.on('console', (msg) => {
 });
 page.on('pageerror', (err) => errors.push('pageerror: ' + err.message));
 
-await page.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-await new Promise((r) => setTimeout(r, 8000));
+try {
+  await page.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(() => window.__slinkStaticReady === true, { timeout: 15000 });
 
-// Simulate mouse movement near the snake to drive the FSM.
-for (let i = 0; i < 30; i++) {
-  await page.mouse.move(640 + Math.sin(i * 0.4) * 180, 360 + Math.cos(i * 0.5) * 120);
-  await new Promise((r) => setTimeout(r, 50));
+  const desktop = await page.evaluate(() => ({
+    title: document.getElementById('hud')?.textContent?.trim() ?? '',
+    bounds: window.__slinkStaticBounds,
+    focus: window.__slinkStaticFocus,
+    bokehFocus: window.__slinkBokehFocusDistance,
+    canvas: document.querySelector('canvas')?.getBoundingClientRect().toJSON(),
+  }));
+  if (!desktop.title.includes('STATIC STUDY')) throw new Error('HUD does not identify static rattlesnake study');
+  if (!desktop.bounds || !['x', 'y', 'z'].every((key) => Number.isFinite(desktop.bounds[key]) && desktop.bounds[key] > 0)) {
+    throw new Error('static model bounds were not reported or are invalid');
+  }
+  if (desktop.bounds.y < 2.7) throw new Error('striking neck is not raised enough: ' + desktop.bounds.y);
+  if (!desktop.focus || desktop.focus.y < desktop.bounds.y * 0.45) {
+    throw new Error('depth-of-field focus is not on the raised head: ' + JSON.stringify(desktop.focus));
+  }
+  if (!Number.isFinite(desktop.bokehFocus) || desktop.bokehFocus <= 0) {
+    throw new Error('bokeh depth focus is not a valid camera-space distance');
+  }
+  if (desktop.canvas.width !== 1280 || desktop.canvas.height !== 720) {
+    throw new Error('desktop canvas did not fill viewport: ' + JSON.stringify(desktop.canvas));
+  }
+  await page.screenshot({ path: 'smoke.png' });
+
+  await page.setViewport({ width: 390, height: 844 });
+  await page.waitForFunction(
+    () => document.querySelector('canvas')?.getBoundingClientRect().width === 390,
+    { timeout: 5000 },
+  );
+  const mobileCanvas = await page.$eval('canvas', (el) => el.getBoundingClientRect().toJSON());
+  if (mobileCanvas.height !== 844) throw new Error('mobile canvas did not resize: ' + JSON.stringify(mobileCanvas));
+  await page.screenshot({ path: 'smoke-mobile.png' });
+
+  if (errors.length) throw new Error(errors.join('\n'));
+  console.log('static model: ready', JSON.stringify(desktop.bounds));
+  console.log('viewports: 1280x720 and 390x844');
+  console.log('errors: none');
+} finally {
+  await browser.close();
 }
-
-const state = await page.evaluate(() => document.getElementById('state-label')?.textContent);
-console.log('HUD state:', state);
-console.log('errors:', errors.length ? errors.join('\n') : 'none');
-
-await new Promise((r) => setTimeout(r, 2000));
-await page.screenshot({ path: 'smoke.png' });
-
-// Lure the head to face the camera for a front portrait shot.
-for (let i = 0; i < 25; i++) {
-  await page.mouse.move(640 + Math.sin(i * 0.3) * 40, 520 + Math.cos(i * 0.4) * 20);
-  await new Promise((r) => setTimeout(r, 50));
-}
-await new Promise((r) => setTimeout(r, 2500));
-await page.screenshot({ path: 'smoke-face.png' });
-await browser.close();

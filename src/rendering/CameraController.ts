@@ -10,6 +10,8 @@ export class CameraController {
   private focus = new THREE.Vector3(0, 0.8, 0);
   private basePosition = new THREE.Vector3(...sceneConfig.cameraPosition);
   private driftPhase = Math.random() * 100;
+  private viewDirection = new THREE.Vector3();
+  private focusDelta = new THREE.Vector3();
 
   constructor(camera: THREE.PerspectiveCamera) {
     this.camera = camera;
@@ -39,8 +41,10 @@ export class CameraController {
     this.camera.lookAt(this.focus);
   }
 
-  /** Focus distance for the bokeh pass. */
+  /** Camera-space depth required by the bokeh shader's focus uniform. */
   get focusDistance(): number {
-    return this.camera.position.distanceTo(this.focus);
+    this.camera.getWorldDirection(this.viewDirection);
+    this.focusDelta.subVectors(this.focus, this.camera.position);
+    return Math.max(0.1, this.focusDelta.dot(this.viewDirection));
   }
 }

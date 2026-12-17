@@ -43,16 +43,16 @@ def principled(name, color, roughness=0.4, metallic=0.0, coat=0.0, emission=None
 
 
 scale_mats = [
-    principled("Obsidian scales", (0.014, 0.018, 0.027), 0.29, 0.08, 0.22),
-    principled("Blue-black scale edges", (0.026, 0.033, 0.046), 0.31, 0.06, 0.2),
-    principled("Graphite scale highlights", (0.045, 0.051, 0.064), 0.32, 0.05, 0.18),
+    principled("Obsidian scales", (0.014, 0.018, 0.027), 0.4, 0.0, 0.1),
+    principled("Blue-black scale edges", (0.022, 0.027, 0.038), 0.42, 0.0, 0.09),
+    principled("Graphite scale highlights", (0.033, 0.038, 0.049), 0.43, 0.0, 0.08),
 ]
 skin_mat = principled("Dark scale underlayer", (0.009, 0.012, 0.019), 0.43, 0.02, 0.08)
 head_mat = principled("Head scales", (0.018, 0.022, 0.032), 0.28, 0.05, 0.2)
-jaw_mat = principled("Jaw scales", (0.045, 0.048, 0.055), 0.39, 0.02, 0.12)
-mouth_mat = principled("Mouth interior", (0.075, 0.008, 0.022), 0.34, 0.0, 0.12)
+jaw_mat = principled("Jaw scales", (0.028, 0.026, 0.031), 0.5, 0.0, 0.04)
+mouth_mat = principled("Mouth interior", (0.045, 0.002, 0.009), 0.44, 0.0, 0.05)
 fang_mat = principled("Ivory fangs", (0.82, 0.72, 0.53), 0.24, 0.0, 0.18)
-eye_mat = principled("Dark garnet eyes", (0.22, 0.004, 0.012), 0.16, 0.02, 0.55, (0.30, 0.002, 0.008))
+eye_mat = principled("Dark garnet eyes", (0.075, 0.002, 0.008), 0.19, 0.0, 0.5)
 pupil_mat = principled("Black slit pupils", (0.002, 0.001, 0.002), 0.12, 0.0, 0.45)
 tongue_mat = principled("Forked red tongue", (0.34, 0.012, 0.045), 0.31, 0.0, 0.18)
 rattle_mat = principled("Tail rattle", (0.045, 0.041, 0.035), 0.42, 0.03, 0.08)
@@ -216,11 +216,15 @@ control = [
     (1.10, 0.82, 0.37),
     (0.28, 0.35, 0.38),
     (0.02, -0.18, 0.42),
-    (0.00, -0.50, 0.67),
-    (0.00, -0.60, 1.05),
-    (0.00, -0.68, 1.37),
+    (-0.18, -0.44, 0.68),
+    (-0.28, -0.50, 1.02),
+    (-0.24, -0.58, 1.39),
+    (-0.10, -0.68, 1.76),
+    (0.02, -0.74, 2.10),
 ]
 control = [p if isinstance(p, Vector) else Vector(p) for p in control]
+for point in control[-5:]:
+    point.z += 0.16
 body_points, body_length = catmull_rom(control)
 body_tangents, body_normals, body_binormals = parallel_frames(body_points)
 sample_count = len(body_points)
@@ -257,32 +261,40 @@ for i in range(sample_count - 1):
         body_faces.extend([(a, c, b), (b, c, d)])
         body_mats.extend([0, 0])
 
-scale_rows = max(90, int(body_length / 0.12))
-scale_cols = 36
-grid = [-1.0, 0.0, 1.0]
+scale_rows = max(48, int(body_length / 0.24))
+scale_cols = 20
 for row in range(1, scale_rows - 1):
     center_s = row / (scale_rows - 1)
-    center_i = int(center_s * (sample_count - 1))
     for col in range(scale_cols):
         center_theta = math.tau * (col + (row % 2) * 0.5) / scale_cols
         base = len(body_verts)
-        for gv in grid:
-            for gu in grid:
-                s = max(0.0, min(1.0, center_s + gu * (0.72 / (scale_rows - 1))))
+        points_per_ring = 16
+        s_step = 1.0 / (scale_rows - 1)
+        theta_step = math.tau / scale_cols
+        for ring_scale, radius_scale, lift in ((0, 1.0, 0.001), (1, 0.54, 0.006)):
+            for j in range(points_per_ring):
+                angle = math.tau * j / points_per_ring
+                s = max(0.0, min(1.0, center_s + math.cos(angle) * s_step * 0.46 * radius_scale))
                 index = max(0, min(sample_count - 1, int(s * (sample_count - 1))))
-                theta = center_theta + gv * (math.tau / scale_cols) * 0.42
-                crown = (1 - abs(gu)) * (1 - abs(gv))
-                lift = 0.008 + 0.012 * crown
+                theta = center_theta + math.sin(angle) * theta_step * 0.46 * radius_scale
                 body_verts.append(tuple(surface_point(index, theta, lift)))
-                body_uv.append((col / scale_cols + gv * 0.01, s))
-        for gy in range(2):
-            for gx in range(2):
-                a = base + gy * 3 + gx
-                b = a + 1
-                c = a + 3
-                d = c + 1
-                body_faces.extend([(a, c, b), (b, c, d)])
-                body_mats.extend([1 + ((row + col) % 3), 1 + ((row + col) % 3)])
+                body_uv.append((col / scale_cols + math.sin(angle) * 0.015, s))
+
+        center = len(body_verts)
+        body_verts.append(tuple(surface_point(int(center_s * (sample_count - 1)), center_theta, 0.011)))
+        body_uv.append((col / scale_cols, center_s))
+        shade = int(abs(math.sin(row * 127.1 + col * 311.7) * 43758.5453)) % 3
+        for j in range(points_per_ring):
+            nxt = (j + 1) % points_per_ring
+            outer_a, outer_b = base + j, base + nxt
+            inner_a = base + points_per_ring + j
+            inner_b = base + points_per_ring + nxt
+            body_faces.extend([
+                (outer_a, outer_b, inner_a),
+                (outer_b, inner_b, inner_a),
+                (inner_a, inner_b, center),
+            ])
+            body_mats.extend([1 + shade] * 3)
 
 body = add_mesh(
     "SnakeBody", body_verts, body_faces, [skin_mat] + scale_mats,
@@ -291,54 +303,152 @@ body = add_mesh(
 body["description"] = "One continuous coiled body with integrated overlapping scale relief"
 
 
-# Broad head, oriented forward along local -Y. The open pose reveals the mouth.
-head_location = Vector((0.0, -0.72, 1.52))
-head = metaball_object(
-    "SnakeHead",
-    head_location,
-    [
-        (0.0, 0.02, 0.16, 0.58),
-        (0.0, -0.24, 0.12, 0.53),
-        (-0.34, -0.08, 0.04, 0.34),
-        (0.34, -0.08, 0.04, 0.34),
-        (-0.36, -0.30, 0.20, 0.24),
-        (0.36, -0.30, 0.20, 0.24),
-        (0.0, -0.56, 0.00, 0.36),
-        (0.0, -0.82, 0.06, 0.24),
-        (-0.35, -0.34, 0.28, -0.12),
-        (0.35, -0.34, 0.28, -0.12),
-        (-0.18, -0.56, -0.02, -0.07),
-        (0.18, -0.56, -0.02, -0.07),
-    ],
-    head_mat,
-)
-for poly in head.data.polygons:
-    poly.use_smooth = True
-add_spherical_uv(head.data)
+# Sculpted triangular head, forward along -Y. Cross-sections keep the
+# silhouette tapered instead of stacking spherical lobes.
+head_lift = 0.22
+head_location = Vector((0.0, -0.72, 2.22 + head_lift))
+head_rings = [
+    (-1.00, 0.13, -0.01, 0.12),
+    (-0.82, 0.25, 0.00, 0.20),
+    (-0.56, 0.39, 0.02, 0.28),
+    (-0.28, 0.54, 0.04, 0.37),
+    (0.02, 0.56, 0.04, 0.40),
+    (0.30, 0.45, 0.04, 0.34),
+    (0.50, 0.27, 0.02, 0.23),
+]
+head_verts, head_faces, head_uv, head_mats = [], [], [], []
+head_sides = 48
 
-# Open lower jaw, set apart from the skull in the static strike pose.
-jaw = metaball_object(
+
+def head_profile(y):
+    for i in range(len(head_rings) - 1):
+        a, b = head_rings[i], head_rings[i + 1]
+        if a[0] <= y <= b[0]:
+            t = (y - a[0]) / (b[0] - a[0])
+            return tuple(a[k] + (b[k] - a[k]) * t for k in range(1, 4))
+    return head_rings[0][1:] if y < head_rings[0][0] else head_rings[-1][1:]
+
+
+def head_surface(y, theta, lift=0.0):
+    width, center_z, height = head_profile(y)
+    cs, sn = math.cos(theta), math.sin(theta)
+    # Slight superellipse makes the crown broad and the jaw edges sharper.
+    x = width * math.copysign(abs(cs) ** 0.66, cs)
+    z = center_z + height * math.copysign(abs(sn) ** 0.80, sn)
+    normal = Vector((cs / max(width, 0.01), 0.0, sn / max(height, 0.01))).normalized()
+    return Vector((x, y, z)) + normal * lift
+
+
+for ring_index, (y, _width, _center, _height) in enumerate(head_rings):
+    for j in range(head_sides):
+        # Upper skull only: leave the underside open for the visible gape.
+        theta = math.pi * j / (head_sides - 1)
+        p = head_location + head_surface(y, theta)
+        head_verts.append(tuple(p))
+        head_uv.append((j / (head_sides - 1), ring_index / (len(head_rings) - 1)))
+for i in range(len(head_rings) - 1):
+    for j in range(head_sides - 1):
+        a = i * head_sides + j
+        b = i * head_sides + j + 1
+        c = (i + 1) * head_sides + j
+        d = (i + 1) * head_sides + (j + 1) % head_sides
+        head_faces.extend([(a, c, b), (b, c, d)])
+        head_mats.extend([0, 0])
+
+# Fine overlapping head scales, integrated into the head mesh.
+head_scale_rows, head_scale_cols = 10, 20
+grid = [-1.0, -0.5, 0.0, 0.5, 1.0]
+for row in range(1, head_scale_rows - 1):
+    center_y = head_rings[0][0] + (head_rings[-1][0] - head_rings[0][0]) * row / (head_scale_rows - 1)
+    row_span = (head_rings[-1][0] - head_rings[0][0]) / (head_scale_rows - 1)
+    for col in range(head_scale_cols):
+        center_theta = math.tau * (col + (row % 2) * 0.5) / head_scale_cols
+        if math.sin(center_theta) < -0.28:
+            continue  # preserve smooth pale labial edge and open jaw line
+        base = len(head_verts)
+        for gv in grid:
+            for gu in grid:
+                y = center_y + gu * row_span * 0.43
+                theta = center_theta + gv * (math.tau / head_scale_cols) * 0.43
+                crown = max(0.0, math.cos(gu * math.pi / 2) * math.cos(gv * math.pi / 2))
+                p = head_location + head_surface(y, theta, 0.001 + crown * 0.005)
+                head_verts.append(tuple(p))
+                head_uv.append((col / head_scale_cols + gv * 0.01, row / (head_scale_rows - 1)))
+        for gy in range(4):
+            for gx in range(4):
+                a = base + gy * 5 + gx
+                b, c, d = a + 1, a + 5, a + 6
+                head_faces.extend([(a, c, b), (b, c, d)])
+                shade = int(abs(math.sin(row * 127.1 + col * 311.7) * 43758.5453)) % 3
+                head_mats.extend([1 + shade] * 2)
+
+head = add_mesh(
+    "SnakeHead", head_verts, head_faces, [head_mat] + scale_mats,
+    head_uv, head_mats, smooth=True
+)
+
+
+def create_ring_form(name, location, rings, material, sides=40):
+    verts, faces, uvs = [], [], []
+    for ring_index, (y, width, center_z, height) in enumerate(rings):
+        for j in range(sides):
+            theta = math.tau * j / sides
+            cs, sn = math.cos(theta), math.sin(theta)
+            p = Vector((cs * width, y, center_z + sn * height)) + location
+            verts.append(tuple(p))
+            uvs.append((j / sides, ring_index / (len(rings) - 1)))
+    for i in range(len(rings) - 1):
+        for j in range(sides):
+            a = i * sides + j
+            b = i * sides + (j + 1) % sides
+            c = (i + 1) * sides + j
+            d = (i + 1) * sides + (j + 1) % sides
+            faces.extend([(a, c, b), (b, c, d)])
+    return add_mesh(name, verts, faces, material, uvs, smooth=True)
+
+
+# Flattened mandible, held open beneath the mouth cavity. An ellipsoid avoids
+# exposed open tube ends while giving the jaw a continuous lower contour.
+jaw = uv_sphere(
     "LowerJaw",
-    Vector((0.0, -0.90, 1.05)),
-    [
-        (-0.28, -0.10, 0.02, 0.28),
-        (0.28, -0.10, 0.02, 0.28),
-        (-0.22, -0.48, -0.04, 0.21),
-        (0.22, -0.48, -0.04, 0.21),
-        (0.0, -0.76, 0.00, 0.15),
-    ],
+    (0.0, -1.10, 1.74 + head_lift),
+    (0.37, 0.46, 0.13),
     jaw_mat,
 )
 add_spherical_uv(jaw.data)
 
-# Mouth cavity: dark burgundy inset visible between upper and lower jaws.
+# Dark burgundy mouth plate visible in the gap between the upper skull and jaw.
 mouth = uv_sphere(
     "MouthCavity",
-    (0.0, -1.16, 1.26),
-    (0.37, 0.045, 0.30),
+    (0.0, -1.30, 2.00 + head_lift),
+    (0.25, 0.018, 0.14),
     mouth_mat,
 )
 add_spherical_uv(mouth.data)
+
+# Small facial structures give the broad skull a recognizable viper profile.
+for side, suffix in ((-1, "L"), (1, "R")):
+    cheek = uv_sphere(
+        "UpperJaw" + suffix,
+        (side * 0.28, -1.22, 2.20 + head_lift),
+        (0.13, 0.29, 0.12),
+        head_mat,
+    )
+    add_spherical_uv(cheek.data)
+    pit = uv_sphere(
+        "LorealPit" + suffix,
+        (side * 0.34, -1.36, 2.18 + head_lift),
+        (0.038, 0.018, 0.032),
+        pupil_mat,
+    )
+    add_spherical_uv(pit.data)
+    nostril = uv_sphere(
+        "Nostril" + suffix,
+        (side * 0.075, -1.69, 2.43 + head_lift),
+        (0.026, 0.015, 0.021),
+        pupil_mat,
+    )
+    add_spherical_uv(nostril.data)
 
 
 def create_tube(name, paths, radii, material, sides=8):
@@ -382,15 +492,21 @@ def create_tube(name, paths, radii, material, sides=8):
 # Fangs curve inward and down from the upper jaw; two main recurved teeth.
 create_tube(
     "FangL",
-    [[(-0.29, -1.34, 1.46), (-0.31, -1.40, 1.28), (-0.25, -1.46, 1.12), (-0.16, -1.48, 1.03)]],
-    [0.075],
+    [
+        [(-0.23, -1.36, 2.15 + head_lift), (-0.28, -1.43, 2.00 + head_lift), (-0.22, -1.48, 1.84 + head_lift), (-0.14, -1.50, 1.78 + head_lift)],
+        [(-0.40, -1.30, 2.05 + head_lift), (-0.43, -1.38, 1.98 + head_lift), (-0.38, -1.42, 1.91 + head_lift)],
+    ],
+    [0.046, 0.029],
     fang_mat,
     sides=12,
 )
 create_tube(
     "FangR",
-    [[(0.29, -1.34, 1.46), (0.31, -1.40, 1.28), (0.25, -1.46, 1.12), (0.16, -1.48, 1.03)]],
-    [0.075],
+    [
+        [(0.23, -1.36, 2.15 + head_lift), (0.28, -1.43, 2.00 + head_lift), (0.22, -1.48, 1.84 + head_lift), (0.14, -1.50, 1.78 + head_lift)],
+        [(0.40, -1.30, 2.05 + head_lift), (0.43, -1.38, 1.98 + head_lift), (0.38, -1.42, 1.91 + head_lift)],
+    ],
+    [0.046, 0.029],
     fang_mat,
     sides=12,
 )
@@ -399,11 +515,11 @@ create_tube(
 create_tube(
     "Tongue",
     [
-        [(0.0, -1.24, 1.18), (0.0, -1.43, 1.05), (0.0, -1.62, 0.96), (0.0, -1.82, 0.91)],
-        [(0.0, -1.62, 0.96), (-0.10, -1.80, 0.91), (-0.17, -1.96, 0.90)],
-        [(0.0, -1.62, 0.96), (0.10, -1.80, 0.91), (0.17, -1.96, 0.90)],
+        [(0.0, -1.24, 2.02 + head_lift), (0.0, -1.43, 1.96 + head_lift), (0.0, -1.62, 1.91 + head_lift), (0.0, -1.80, 1.88 + head_lift)],
+        [(0.0, -1.62, 1.91 + head_lift), (-0.09, -1.78, 1.88 + head_lift), (-0.16, -1.93, 1.87 + head_lift)],
+        [(0.0, -1.62, 1.91 + head_lift), (0.09, -1.78, 1.88 + head_lift), (0.16, -1.93, 1.87 + head_lift)],
     ],
-    [0.042, 0.025, 0.025],
+    [0.027, 0.018, 0.018],
     tongue_mat,
     sides=8,
 )
@@ -411,14 +527,14 @@ create_tube(
 
 # Dark garnet eyes with narrow black vertical slit pupils on the visible front.
 for side, name in ((-1, "EyeL"), (1, "EyeR")):
-    eye = uv_sphere(name, (side * 0.38, -1.04, 1.76), (0.16, 0.10, 0.17), eye_mat)
+    eye = uv_sphere(name, (side * 0.39, -1.32, 2.36 + head_lift), (0.078, 0.055, 0.082), eye_mat)
     add_spherical_uv(eye.data)
     bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=20, ring_count=14, radius=1, location=(side * 0.38, -1.137, 1.76)
+        segments=20, ring_count=14, radius=1, location=(side * 0.39, -1.372, 2.36 + head_lift)
     )
     pupil = bpy.context.object
     pupil.name = name + "Pupil"
-    pupil.scale = (0.035, 0.022, 0.125)
+    pupil.scale = (0.014, 0.009, 0.052)
     pupil.data.materials.append(pupil_mat)
     for poly in pupil.data.polygons:
         poly.use_smooth = True

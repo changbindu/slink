@@ -26,12 +26,12 @@ export class LightingSetup {
     scene.add(this.keyLight);
 
     // Warm fill from below-left, lifting the dark side.
-    const fill = new THREE.DirectionalLight(0xffb35c, 0.55);
+    const fill = new THREE.DirectionalLight(0xffb35c, 0.42);
     fill.position.set(-5.5, 2.4, 2.0);
     scene.add(fill);
 
     // Cool rim light from behind for the cinematic edge.
-    const rim = new THREE.DirectionalLight(0x6f8cff, 1.0);
+    const rim = new THREE.DirectionalLight(0x6f8cff, 0.48);
     rim.position.set(-2.5, 5.5, -7.0);
     scene.add(rim);
 

@@ -12,8 +12,8 @@ export const sceneConfig = {
 
   /** Depth of field. */
   focusDistance: 6.0,
-  aperture: 2.6e-3,
-  maxblur: 0.012,
+  aperture: 7.5e-4,
+  maxblur: 0.006,
 
   /** Bloom. */
   bloomStrength: 0.35,

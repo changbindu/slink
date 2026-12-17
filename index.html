@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>slink — 24 NEST · AI Virtual Snake Pet</title>
+    <meta name="theme-color" content="#08090c" />
+    <link rel="icon" href="data:," />
+    <title>slink — Rattlesnake · Static Study</title>
     <style>
       html,
       body {
@@ -13,7 +15,7 @@
         height: 100%;
         overflow: hidden;
         background: #060505;
-        cursor: crosshair;
+        cursor: default;
       }
       #app {
         width: 100%;
@@ -62,9 +64,10 @@
     <div id="app"></div>
     <div id="vignette"></div>
     <div id="hud">
-      <div class="title">24 NEST</div>
-      <div class="sub">CODEVEMBER 2026 蛇 · @THEO_T</div>
-      <div class="state" id="state-label">CRUISE</div>
+      <div class="title">SLINK</div>
+      <div class="sub">RATTLESNAKE / STATIC STUDY</div>
+      <div class="state" id="state-label">POSE I · STRIKE</div>
+      <div class="sub" id="load-error" role="status" aria-live="polite"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

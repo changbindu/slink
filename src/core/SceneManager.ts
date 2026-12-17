@@ -22,7 +22,7 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(sceneConfig.backgroundColor);
-    this.scene.fog = new THREE.FogExp2(sceneConfig.backgroundColor, 0.028);
+    this.scene.fog = new THREE.FogExp2(sceneConfig.backgroundColor, 0.004);
 
     this.camera = new THREE.PerspectiveCamera(
       sceneConfig.fov,
@@ -32,13 +32,11 @@ export class SceneManager {
     );
     this.camera.position.set(...sceneConfig.cameraPosition);
 
-    // IBL environment for the glazed-plastic reflections:
-    // a dark studio with a few bright softboxes => amber body with
-    // crisp highlight streaks (matching the reference photo).
+    // Dark studio IBL with a few narrow softboxes for restrained scale highlights.
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmrem.fromScene(this.buildEnvScene(), 0.04).texture;
     this.scene.environment = envTex;
-    this.scene.environmentIntensity = 0.85;
+    this.scene.environmentIntensity = 0.5;
     pmrem.dispose();
 
     this.buildGround();
@@ -69,11 +67,11 @@ export class SceneManager {
 
   private buildGround(): void {
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 80),
+      new THREE.PlaneGeometry(400, 400),
       new THREE.MeshStandardMaterial({
-        color: 0x14100d,
-        roughness: 0.42,
-        metalness: 0.15,
+        color: 0x08090c,
+        roughness: 0.72,
+        metalness: 0.02,
       }),
     );
     ground.rotation.x = -Math.PI / 2;
@@ -81,23 +79,6 @@ export class SceneManager {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // A few blurred candy-like background props to give the bokeh something to chew on.
-    const propColors = [0xd8b23a, 0xc23b25, 0x2e5d3a, 0xe8dcc0, 0x1d1a16];
-    const propGeo = new THREE.CapsuleGeometry(0.55, 1.6, 8, 16);
-    for (let i = 0; i < 9; i++) {
-      const mat = new THREE.MeshPhysicalMaterial({
-        color: propColors[i % propColors.length],
-        roughness: 0.22,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
-      });
-      const m = new THREE.Mesh(propGeo, mat);
-      const a = (i / 9) * Math.PI * 2 + 0.4;
-      const rad = 6.5 + (i % 3) * 1.6;
-      m.position.set(Math.cos(a) * rad, 0.5, Math.sin(a) * rad);
-      m.rotation.set(Math.PI / 2, 0, i * 1.7); // lying on the ground
-      this.scene.add(m);
-    }
   }
 
   private onResize(): void {
